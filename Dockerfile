@@ -1,7 +1,8 @@
 FROM node:24-bookworm-slim
 WORKDIR /app
 RUN mkdir -p /app/data && chown node:node /app/data
-COPY --chown=node:node package.json ./
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 COPY --chown=node:node worker worker
 COPY --chown=node:node scripts scripts
 COPY --chown=node:node drizzle drizzle

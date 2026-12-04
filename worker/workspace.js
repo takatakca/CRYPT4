@@ -1,0 +1,136 @@
+import { configFor, finishLogin, getSession, logout, startLogin } from "./identity.js";
+
+const css = `
+:root{color-scheme:dark;font:16px/1.6 system-ui;background:#06111f;color:#eaf4ff}
+body{max-width:68rem;margin:0 auto;padding:1.5rem}a{color:#a3d7ff}header{display:flex;gap:1rem;justify-content:space-between;align-items:center;border-bottom:1px solid #304b63;padding-bottom:1rem}
+h1,h2{line-height:1.2}section{margin:2rem 0}ul{padding-left:1.25rem}.table{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:38rem}th,td{text-align:left;border-bottom:1px solid #304b63;padding:.65rem;vertical-align:top}
+button{background:#8dccff;color:#0b1c32;border:0;border-radius:.5rem;padding:.45rem .8rem;font:inherit;font-weight:650;cursor:pointer}
+:focus-visible{outline:3px solid #92d1ff;outline-offset:4px}a,td{overflow-wrap:anywhere}
+`;
+const words = {
+  fr: {
+    title: "Espace CRYPT4", home: "Accueil CRYPT4", alt: "English", signIn: "Continuer avec TAKATAK",
+    unavailable: "La connexion TAKATAK attend l’enregistrement du client CRYPT4.",
+    failed: "La connexion n’a pas abouti. Réessayez depuis cette page.", signOut: "Se déconnecter",
+    organizations: "Mes organisations", empty: "Aucun accès CRYPT4 n’est associé à ce compte.",
+    intake: "Demandes reçues", intakeEmpty: "Aucune demande à afficher.", action: "Action",
+    organization: "Organisation", email: "Courriel", state: "Statut", kind: "Type",
+    received: "Reçue", in_review: "En traitement", closed: "Terminée", demo: "Démo", partner: "Partenariat",
+    review: "Traiter", close: "Clore", org_admin: "Administration", member: "Membre",
+  },
+  en: {
+    title: "CRYPT4 workspace", home: "CRYPT4 home", alt: "Français", signIn: "Continue with TAKATAK",
+    unavailable: "TAKATAK sign-in is awaiting CRYPT4 client registration.",
+    failed: "Sign-in did not complete. Try again from this page.", signOut: "Sign out",
+    organizations: "My organizations", empty: "There is no CRYPT4 access associated with this account.",
+    intake: "Incoming requests", intakeEmpty: "No requests to display.", action: "Action",
+    organization: "Organization", email: "Email", state: "Status", kind: "Type",
+    received: "Received", in_review: "In review", closed: "Closed", demo: "Demo", partner: "Partnership",
+    review: "Review", close: "Close", org_admin: "Administrator", member: "Member",
+  },
+};
+
+function escape(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+}
+
+function localLinks(locale) {
+  return locale === "fr"
+    ? { home: "/securise/", alternate: "/en/workspace/", self: "/espace/" }
+    : { home: "/en/secure/", alternate: "/espace/", self: "/en/workspace/" };
+}
+
+export async function accountData(env, user) {
+  const memberships = await env.DB.prepare(
+    "SELECT o.id, o.name, m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id " +
+    "WHERE m.issuer = ? AND m.subject = ? AND m.revoked_at IS NULL AND o.status = 'active' ORDER BY o.name, o.id"
+  ).bind(user.issuer, user.subject).all();
+  const operator = await env.DB.prepare(
+    "SELECT 1 AS enabled FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL"
+  ).bind(user.issuer, user.subject).first();
+  return { memberships: memberships.results, operator: Boolean(operator) };
+}
+
+async function inbox(env, user) {
+  const result = await env.DB.prepare(
+    "SELECT i.id, i.organization, i.email, i.kind, i.status FROM intake i WHERE " +
+    "EXISTS (SELECT 1 FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL) " +
+    "ORDER BY CASE i.status WHEN 'received' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END, i.created_at DESC LIMIT 50"
+  ).bind(user.issuer, user.subject).all();
+  return result.results;
+}
+
+function render(locale, config, data, submitted, failed) {
+  const c = words[locale];
+  const paths = localLinks(locale);
+  const title = escape(c.title);
+  const header = `<header><a href="${paths.home}">${c.home}</a><a href="${paths.alternate}">${c.alt}</a>` +
+    (data ? `<form method="post" action="/auth/logout?lang=${locale}"><button>${c.signOut}</button></form>` : "") + "</header>";
+  let access;
+  if (!data) {
+    access = config ? `<p><a href="/auth/start?lang=${locale}">${c.signIn}</a></p>` : `<p>${c.unavailable}</p>`;
+  } else {
+    const items = data.memberships.map((org) => `<li>${escape(org.name)} · ${escape(c[org.role])}</li>`).join("");
+    access = `<section><h2>${c.organizations}</h2>${items ? "<ul>" + items + "</ul>" : "<p>" + c.empty + "</p>"}</section>`;
+  }
+  const rows = submitted?.map((item) => {
+    const next = { received: "in_review", in_review: "closed" }[item.status];
+    const update = next ? `<form method="post" action="/v1/operator/intake/${escape(item.id)}/${next}?lang=${locale}"><button>${next === "closed" ? c.close : c.review}</button></form>` : "";
+    return `<tr><td>${escape(item.organization)}</td><td>${escape(item.email)}</td><td>${escape(c[item.kind])}</td><td>${escape(c[item.status])}</td><td>${update}</td></tr>`;
+  }).join("");
+  const table = rows
+    ? `<div class="table"><table><thead><tr><th>${c.organization}</th><th>${c.email}</th><th>${c.kind}</th><th>${c.state}</th><th>${c.action}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p>${c.intakeEmpty}</p>`;
+  const operations = submitted ? `<section><h2>${c.intake}</h2>${table}</section>` : "";
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex,nofollow"><title>${title}</title><style>${css}</style></head><body>${header}<main><h1>${title}</h1>${failed && !data ? `<p role="alert">${c.failed}</p>` : ""}${access}${operations}</main></body></html>`;
+}
+
+export async function workspaceRoute(request, env, json, headers) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const config = configFor(env);
+  const english = url.searchParams.get("lang") === "en" || path === "/en/workspace/";
+  const locale = english ? "en" : "fr";
+  if (path === "/auth/start" || path === "/auth/callback") {
+    if (request.method !== "GET") return json(405, { error: "method" }, { Allow: "GET" });
+    if (!config) return json(503, { error: "identity_not_configured" });
+    return path === "/auth/start" ? startLogin(request, env, config) : finishLogin(request, env, config);
+  }
+
+  if (path === "/espace/" || path === "/en/workspace/") {
+    if (!["GET", "HEAD"].includes(request.method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
+    const user = await getSession(request, env, config);
+    const data = user ? await accountData(env, user) : null;
+    const submitted = data?.operator ? await inbox(env, user) : null;
+    const failed = url.searchParams.has(english ? "signin" : "connexion");
+    return new Response(render(locale, config, data, submitted, failed), {
+      headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+
+  if (path === "/v1/session/context") {
+    if (!["GET", "HEAD"].includes(request.method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
+    const user = await getSession(request, env, config);
+    if (!user) return json(401, { error: "sign_in_required" });
+    return json(200, await accountData(env, user));
+  }
+
+  if (path !== "/auth/logout" && !path.startsWith("/v1/operator/")) return null;
+  if (request.method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
+  if (!config || request.headers.get("origin") !== config.origin) return json(403, { error: "origin" });
+  if (path === "/auth/logout") return logout(request, env, locale);
+
+  const user = await getSession(request, env, config);
+  if (!user) return json(401, { error: "sign_in_required" });
+  const match = path.match(/^\/v1\/operator\/intake\/([a-f\d-]{36})\/(in_review|closed)$/);
+  if (!match) return json(404, { error: "not_found" });
+  const [, id, next] = match;
+  const former = next === "in_review" ? "received" : "in_review";
+  const result = await env.DB.prepare(
+    "UPDATE intake SET status = ? WHERE id = ? AND status = ? AND " +
+    "EXISTS (SELECT 1 FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL) RETURNING id"
+  ).bind(next, id, former, user.issuer, user.subject).first();
+  if (!result) return json(404, { error: "request_unavailable" });
+  return new Response(null, { status: 303, headers: { ...headers, Location: localLinks(locale).self } });
+}

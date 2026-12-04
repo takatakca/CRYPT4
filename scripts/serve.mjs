@@ -9,7 +9,14 @@ const origin = new URL(process.env.CRYPT4_ORIGIN ?? "http://127.0.0.1:8080");
 const file = process.env.CRYPT4_DATABASE ?? "data/crypt4.sqlite";
 mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 const database = openDatabase(file);
-const env = { DB: database, INTAKE_ENABLED: process.env.CRYPT4_INTAKE_ENABLED ?? "false" };
+const env = {
+  DB: database,
+  INTAKE_ENABLED: process.env.CRYPT4_INTAKE_ENABLED ?? "false",
+  CRYPT4_AUTH_ORIGIN: origin.origin,
+  TAKATAK_ISSUER: process.env.TAKATAK_ISSUER,
+  TAKATAK_CLIENT_ID: process.env.TAKATAK_CLIENT_ID,
+  TAKATAK_CLIENT_SECRET: process.env.TAKATAK_CLIENT_SECRET,
+};
 const server = createServer(async (incoming, outgoing) => {
   if (!incoming.url?.startsWith("/") || incoming.url.startsWith("//")) {
     outgoing.writeHead(400).end();
