@@ -2,6 +2,11 @@
   "name": "crypt4-messaging-lab",
   "private": true,
   "type": "module",
-  "scripts": { "smoke": "node smoke.mjs" },
-  "dependencies": { "matrix-js-sdk": "45.2.0" }
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "matrix-encrypt-attachment": "1.0.3",
+    "matrix-js-sdk": "45.2.0"
+  }
 }
