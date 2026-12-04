@@ -1,3 +1,5 @@
+import { workspaceRoute } from "./workspace.js";
+
 const notice = "2026-12-04";
 const maxBody = 4096;
 const requestKeyFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -82,7 +84,7 @@ async function submit(request, env) {
 
 const copy = {
   fr: {
-    lang: "English", alt: "/en/secure/", nav: "Aperçu du pilote", action: "Essayer le formulaire",
+    lang: "English", alt: "/en/secure/", nav: "Espace CRYPT4", workspace: "/espace/", action: "Essayer le formulaire",
     headline: "Communiquez en privé.", emphasis: "Gardez le contrôle.",
     desc: "CRYPT4 est le projet de communications privées de MIMT pour les équipes qui veulent gérer leurs accès et leurs appareils.",
     label: "Aperçu privé", map: "Le premier pilote",
@@ -100,7 +102,7 @@ const copy = {
     service: "Un projet MIMT · GROUPE TAKATAK", pilot: "Pilote Android", access: "Sur invitation", roadmap: "Fonctions prévues",
   },
   en: {
-    lang: "Français", alt: "/securise/", nav: "Pilot overview", action: "Try the form",
+    lang: "Français", alt: "/securise/", nav: "Workspace", workspace: "/en/workspace/", action: "Try the form",
     headline: "Communicate privately.", emphasis: "Stay in control.",
     desc: "CRYPT4 is MIMT’s private communications project for teams that want to manage their access and devices.",
     label: "Private preview", map: "The first pilot",
@@ -139,7 +141,7 @@ h1{font-size:clamp(2.5rem,6vw,5rem);letter-spacing:-.065em;line-height:.99;margi
 form{display:grid;gap:13px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:6px;font-weight:600}.consent{display:flex;align-items:start;gap:9px;font-weight:400}.consent input{margin:6px 0 0}
 input:not([type=checkbox]),select{width:100%;min-width:0;background:var(--panel);color:var(--ink);border:1px solid #456482;border-radius:8px;padding:10px;font:inherit}form button{justify-self:start}
 output{overflow-wrap:anywhere}.footer{padding:22px 0;border-top:1px solid var(--line);color:var(--text);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-@media(max-width:760px){.hero,.intake{grid-template-columns:1fr;gap:24px}.hero{padding:55px 0}.cards{grid-template-columns:1fr}.art{min-height:250px}nav>div>a:first-child{display:none}}
+@media(max-width:760px){.hero,.intake{grid-template-columns:1fr;gap:24px}.hero{padding:55px 0}.cards{grid-template-columns:1fr}.art{min-height:250px}nav>div{gap:10px}nav>div>a{font-size:.85rem}}
 @media(max-width:400px){.fields{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 `;
@@ -155,7 +157,7 @@ function render(locale) {
 <script type="module" src="/intake.js"></script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="#pilote">${c.nav}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
+<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${c.workspace}">${c.nav}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
 <main class="wrap">
 <section class="hero">
 <div><div class="eyebrow">${c.label}</div><h1>${c.headline}<span>${c.emphasis}</span></h1><p>${c.desc}</p><a class="button" href="#demande">${c.action}</a></div>
@@ -215,6 +217,8 @@ form.addEventListener("submit", async (event) => {
 async function route(request, env) {
   const { pathname } = new URL(request.url);
   const method = request.method;
+  const workspace = await workspaceRoute(request, env, json, headers);
+  if (workspace) return workspace;
   if (pathname === "/v1/public/demo-requests") {
     if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
     return submit(request, env);
@@ -223,7 +227,7 @@ async function route(request, env) {
   if (pathname === "/healthz") return json(200, { ok: true, service: "crypt4" });
   if (pathname === "/readyz") {
     if (!env.DB) return json(503, { ok: false });
-    await env.DB.prepare("SELECT id FROM intake LIMIT 1").first();
+    await env.DB.prepare("SELECT w.token_hash, i.status FROM workspace_sessions w CROSS JOIN intake i LIMIT 1").first();
     return json(200, { ok: true });
   }
   if (pathname === "/intake.js") {
