@@ -40,7 +40,7 @@ def main():
                     raise RuntimeError("Matrix lab did not start")
 
                 accounts = []
-                for name in ("alice", "bob"):
+                for name in ("alice", "bob", "charlie"):
                     password = secrets.token_urlsafe(32)
                     password_file = directory / f"{name}.password"
                     password_file.write_text(password, encoding="utf-8")
