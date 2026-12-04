@@ -83,7 +83,10 @@ test("TAKATAK OIDC flow consumes state, checks nonce, and authorizes only curren
   assert.doesNotMatch(html, /Beta|<img src=x>/);
   const action = "/v1/operator/intake/eb34f8ff-a015-4d70-9501-c97297bf02a5/in_review";
   assert.equal((await request(action, { method: "POST", headers: { cookie, origin: issuer } })).status, 403);
-  assert.equal((await request(action, { method: "POST", headers: { cookie, origin } })).status, 303);
+  assert.equal((await request(action, { method: "POST", headers: { cookie, origin: "null" } })).status, 403);
+  assert.equal((await request(action, {
+    method: "POST", headers: { cookie, origin: "null", "sec-fetch-site": "same-origin" },
+  })).status, 303);
   assert.equal((await request(action, { method: "POST", headers: { cookie, origin } })).status, 404);
 
   subject = "bob";

@@ -118,7 +118,12 @@ export async function workspaceRoute(request, env, json, headers) {
 
   if (path !== "/auth/logout" && !path.startsWith("/v1/operator/")) return null;
   if (request.method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
-  if (!config || request.headers.get("origin") !== config.origin) return json(403, { error: "origin" });
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  const sameOriginNavigation = (origin === null || origin === "null") && site === "same-origin";
+  if (!config || (origin !== config.origin && !sameOriginNavigation) || (site && site !== "same-origin")) {
+    return json(403, { error: "origin" });
+  }
   if (path === "/auth/logout") return logout(request, env, locale);
 
   const user = await getSession(request, env, config);
