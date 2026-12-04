@@ -1,0 +1,252 @@
+const notice = "2026-12-04";
+const maxBody = 4096;
+const requestKeyFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const headers = {
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'none'",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+  "Cache-Control": "no-store",
+};
+
+function json(status, payload, extra = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json; charset=utf-8", ...extra },
+  });
+}
+
+async function readBody(request) {
+  if (!request.body || Number(request.headers.get("content-length")) > maxBody) {
+    return null;
+  }
+  const reader = request.body.getReader();
+  const buffer = new Uint8Array(maxBody);
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (length + value.byteLength > maxBody) {
+        await reader.cancel();
+        return null;
+      }
+      buffer.set(value, length);
+      length += value.byteLength;
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, length)));
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function normalize(input) {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) return null;
+  if (!["demo", "partner"].includes(input.kind) || !["fr", "en"].includes(input.locale)) return null;
+  if (input.accepted !== true || input.notice !== notice) return null;
+  if (typeof input.organization !== "string" || typeof input.email !== "string") return null;
+  const organization = input.organization.trim();
+  const email = input.email.trim();
+  if (organization.length < 2 || organization.length > 120 || /[\p{Cc}\p{Cf}]/u.test(organization)) return null;
+  if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) return null;
+  return { kind: input.kind, locale: input.locale, organization, email, notice };
+}
+
+async function submit(request, env) {
+  if (env.INTAKE_ENABLED === "false" || !env.DB) return json(503, { error: "intake_unavailable" });
+  if (request.headers.get("origin") !== new URL(request.url).origin) return json(403, { error: "origin" });
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return json(415, { error: "content_type" });
+  }
+  const requestKey = request.headers.get("idempotency-key");
+  if (!requestKey || !requestKeyFormat.test(requestKey)) return json(400, { error: "idempotency_key" });
+  const key = requestKey.toLowerCase();
+  const input = normalize(await readBody(request));
+  if (!input) return json(400, { error: "invalid_request" });
+
+  const bytes = new TextEncoder().encode(JSON.stringify(input));
+  const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const receipt = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO intake (id, request_key, fingerprint, kind, organization, email, locale, notice_version, created_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(request_key) DO NOTHING"
+  ).bind(receipt, key, fingerprint, input.kind, input.organization, input.email, input.locale, notice, Date.now()).run();
+  const saved = await env.DB.prepare("SELECT id, fingerprint FROM intake WHERE request_key = ?").bind(key).first();
+  if (!saved) return json(503, { error: "storage_unavailable" });
+  if (saved.fingerprint !== fingerprint) return json(409, { error: "idempotency_conflict" });
+  return json(saved.id === receipt ? 202 : 200, { receipt: saved.id });
+}
+
+const copy = {
+  fr: {
+    lang: "English", alt: "/en/secure/", nav: "Aperçu du pilote", action: "Essayer le formulaire",
+    headline: "Communiquez en privé.", emphasis: "Gardez le contrôle.",
+    desc: "CRYPT4 est le projet de communications privées de MIMT pour les équipes qui veulent gérer leurs accès et leurs appareils.",
+    label: "Aperçu privé", map: "Le premier pilote",
+    features: [
+      ["Conversations privées", "Messagerie de groupe et partage de fichiers chiffrés prévus pour la bêta Android."],
+      ["Accès sur invitation", "Le pilote prévoit une validation des membres et des nouveaux appareils par équipe."],
+      ["Gestion des appareils", "L’administration des appareils et le soutien des partenaires sont prévus après le pilote."],
+    ],
+    form: "Demande de démonstration ou de partenariat",
+    guidance: "Utilisez des renseignements fictifs pendant cette revue. La demande reste dans l’environnement d’essai.",
+    company: "Organisation", email: "Courriel", demo: "Démonstration", partner: "Partenariat", type: "Type de demande",
+    consent: "J’autorise l’enregistrement de ces renseignements fictifs pour tester le formulaire.",
+    send: "Enregistrer la demande", busy: "Enregistrement…", success: "Référence de la demande",
+    error: "La demande a échoué. Vous pouvez réessayer.", status: "Vitrine et formulaire disponibles en revue privée",
+    service: "Un projet MIMT · GROUPE TAKATAK", pilot: "Pilote Android", access: "Sur invitation", roadmap: "Fonctions prévues",
+  },
+  en: {
+    lang: "Français", alt: "/securise/", nav: "Pilot overview", action: "Try the form",
+    headline: "Communicate privately.", emphasis: "Stay in control.",
+    desc: "CRYPT4 is MIMT’s private communications project for teams that want to manage their access and devices.",
+    label: "Private preview", map: "The first pilot",
+    features: [
+      ["Private conversations", "Encrypted group messaging and file sharing are planned for the Android beta."],
+      ["Invite-only access", "The pilot plans to require teams to approve members and new devices."],
+      ["Device management", "Managed devices and partner support are planned after the pilot."],
+    ],
+    form: "Demo or partnership request",
+    guidance: "Use fictional information during this review. The request stays in the test environment.",
+    company: "Organization", email: "Email", demo: "Demo", partner: "Partnership", type: "Request type",
+    consent: "I agree to store this fictional information for the form test.",
+    send: "Save request", busy: "Saving…", success: "Request reference",
+    error: "Your request failed. You can try again.", status: "Website and form available for private review",
+    service: "A MIMT project · GROUPE TAKATAK", pilot: "Android pilot", access: "Invite only", roadmap: "Planned features",
+  },
+};
+
+const css = `
+:root{color-scheme:dark;--ink:#eef6ff;--text:#a9c1d9;--bg:#06111f;--panel:#0b1d32;--line:#233d59;--blue:#84c7ff;--action:#8dccff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a4d9ff;outline-offset:4px}
+.wrap{width:min(1140px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid var(--line)}
+nav{min-height:75px;display:flex;align-items:center;justify-content:space-between;gap:18px}nav>div{display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:850;letter-spacing:.07em}.mark{color:var(--blue);font-size:27px}.locale{padding:7px 11px;border:1px solid var(--line);border-radius:8px;text-decoration:none}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:45px;padding:100px 0 86px}.eyebrow{color:var(--blue);font-weight:650}
+h1{font-size:clamp(2.5rem,6vw,5rem);letter-spacing:-.065em;line-height:.99;margin:14px 0 22px}h1 span{display:block;color:var(--blue);margin-top:.12em}
+.hero p,.card p,.intake p{color:var(--text)}.hero p{font-size:1.1rem;max-width:35rem;margin:0 0 25px}
+.button{display:inline-flex;background:var(--action);color:#08192c;border:0;border-radius:9px;padding:12px 17px;font:inherit;font-weight:740;text-decoration:none;cursor:pointer}
+.button:disabled{opacity:.6;cursor:wait}.art{min-height:295px;border:1px solid var(--line);border-radius:24px;display:grid;place-items:center;background:radial-gradient(ellipse at 52% 34%,#1a3b62,#0b1a2b 72%);overflow:hidden}
+.panel{width:min(265px,83%);padding:25px;border:1px solid #446b92;border-radius:20px;background:#0b1c32;box-shadow:0 23px 45px #02091488}
+.panel-title{font-size:1.4rem;font-weight:770}.panel-row{border-top:1px solid #305273;margin-top:12px;padding-top:12px;color:var(--text)}.panel-icon{font-size:2.1rem;color:var(--blue);line-height:1}
+.section{padding:35px 0 45px;border-top:1px solid var(--line)}h2{font-size:clamp(1.7rem,3vw,2.5rem);line-height:1.15;margin:0 0 24px;letter-spacing:-.035em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.card{padding:21px;background:#0a192a;border:1px solid var(--line);border-radius:15px}.card h3{margin:0 0 6px;font-size:1.12rem}.card p{margin:0}
+.intake{display:grid;grid-template-columns:.85fr 1.15fr;gap:48px;padding:48px 0}.intake h2{margin-bottom:12px}.intake p{margin:0}
+form{display:grid;gap:13px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:6px;font-weight:600}.consent{display:flex;align-items:start;gap:9px;font-weight:400}.consent input{margin:6px 0 0}
+input:not([type=checkbox]),select{width:100%;min-width:0;background:var(--panel);color:var(--ink);border:1px solid #456482;border-radius:8px;padding:10px;font:inherit}form button{justify-self:start}
+output{overflow-wrap:anywhere}.footer{padding:22px 0;border-top:1px solid var(--line);color:var(--text);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+@media(max-width:760px){.hero,.intake{grid-template-columns:1fr;gap:24px}.hero{padding:55px 0}.cards{grid-template-columns:1fr}.art{min-height:250px}nav>div>a:first-child{display:none}}
+@media(max-width:400px){.fields{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+`;
+
+function render(locale) {
+  const c = copy[locale];
+  return `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>CRYPT4 · MIMT</title><style>${css}</style>
+<script type="module" src="/intake.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="#pilote">${c.nav}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
+<main class="wrap">
+<section class="hero">
+<div><div class="eyebrow">${c.label}</div><h1>${c.headline}<span>${c.emphasis}</span></h1><p>${c.desc}</p><a class="button" href="#demande">${c.action}</a></div>
+<div class="art"><div class="panel"><div class="panel-icon" aria-hidden="true">◈</div><div class="panel-title">${c.pilot}</div><div class="panel-row">${c.access}</div><div class="panel-row">${c.roadmap}</div></div></div>
+</section>
+<section class="section" id="pilote"><h2>${c.map}</h2><div class="cards">${c.features.map(([title, description]) => `<article class="card"><h3>${title}</h3><p>${description}</p></article>`).join("")}</div></section>
+<section class="section intake" id="demande">
+<div><h2>${c.form}</h2><p id="guidance">${c.guidance}</p></div>
+<form method="post" action="/v1/public/demo-requests" aria-describedby="guidance" data-notice="${notice}" data-busy="${c.busy}" data-success="${c.success}" data-error="${c.error}">
+<div class="fields"><label>${c.company}<input name="organization" minlength="2" maxlength="120" required></label><label>${c.email}<input type="email" name="email" maxlength="254" required></label></div>
+<label>${c.type}<select name="kind"><option value="demo">${c.demo}</option><option value="partner">${c.partner}</option></select></label>
+<label class="consent"><input type="checkbox" name="accepted" required> ${c.consent}</label>
+<button class="button" type="submit">${c.send}</button><output aria-live="polite"></output>
+</form>
+</section>
+</main>
+<footer class="wrap footer"><span>${c.service}</span><span>${c.status}</span></footer>
+</body></html>`;
+}
+
+const browserScript = `
+const form = document.querySelector("form");
+const output = form.querySelector("output");
+const button = form.querySelector("button");
+let attempt;
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (button.disabled) return;
+  const input = new FormData(form);
+  const payload = JSON.stringify({
+    organization: input.get("organization"), email: input.get("email"),
+    kind: input.get("kind"), locale: document.documentElement.lang,
+    accepted: input.has("accepted"), notice: form.dataset.notice,
+  });
+  if (attempt?.payload !== payload) attempt = { payload, key: crypto.randomUUID() };
+  button.disabled = true;
+  output.textContent = form.dataset.busy;
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.key },
+      body: payload,
+    });
+    if (!response.ok) throw new Error();
+    const { receipt } = await response.json();
+    output.textContent = form.dataset.success + " " + receipt;
+    form.reset();
+    attempt = undefined;
+  } catch {
+    output.textContent = form.dataset.error;
+  } finally {
+    button.disabled = false;
+  }
+});
+`;
+
+async function route(request, env) {
+  const { pathname } = new URL(request.url);
+  const method = request.method;
+  if (pathname === "/v1/public/demo-requests") {
+    if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
+    return submit(request, env);
+  }
+  if (!["GET", "HEAD"].includes(method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
+  if (pathname === "/healthz") return json(200, { ok: true, service: "crypt4" });
+  if (pathname === "/readyz") {
+    if (!env.DB) return json(503, { ok: false });
+    await env.DB.prepare("SELECT id FROM intake LIMIT 1").first();
+    return json(200, { ok: true });
+  }
+  if (pathname === "/intake.js") {
+    return new Response(browserScript, { headers: { ...headers, "Content-Type": "text/javascript; charset=utf-8" } });
+  }
+  const locale = ["/en", "/en/", "/en/secure", "/en/secure/"].includes(pathname) ? "en" : "fr";
+  if (!["/", "/securise", "/securise/", "/en", "/en/", "/en/secure", "/en/secure/"].includes(pathname)) {
+    return json(404, { error: "not_found" });
+  }
+  return new Response(render(locale), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+}
+
+export default {
+  async fetch(request, env) {
+    let response;
+    try {
+      response = await route(request, env);
+    } catch {
+      response = json(503, { error: "service_unavailable" });
+    }
+    if (request.method === "HEAD") {
+      return new Response(null, { status: response.status, headers: response.headers });
+    }
+    return response;
+  },
+};
