@@ -1,0 +1,37 @@
+name: CRYPT4 Android lab
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-lab.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-lab.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: crypt4-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+      - run: gradle -p android :app:assembleDebug --no-daemon -Pcrypt4Arm64=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypt4-android-lab
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
