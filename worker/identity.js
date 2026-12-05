@@ -159,7 +159,7 @@ export async function getSession(request, env, config) {
   const token = readCookie(request, sessionCookie);
   if (!token || !config) return null;
   return env.DB.prepare(
-    "SELECT issuer, subject FROM workspace_sessions WHERE token_hash = ? AND issuer = ? AND expires_at > ?"
+    "SELECT token_hash, issuer, subject FROM workspace_sessions WHERE token_hash = ? AND issuer = ? AND expires_at > ?"
   ).bind(await hash(token), config.issuer, Date.now()).first();
 }
 
@@ -167,4 +167,17 @@ export async function logout(request, env, locale) {
   const token = readCookie(request, sessionCookie);
   if (token) await env.DB.prepare("DELETE FROM workspace_sessions WHERE token_hash = ?").bind(await hash(token)).run();
   return redirect(locale === "fr" ? "/espace/" : "/en/workspace/", [cookie(sessionCookie, "", 0)]);
+}
+
+export async function sessionSummary(env, user) {
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS active FROM workspace_sessions WHERE issuer = ? AND subject = ? AND expires_at > ?"
+  ).bind(user.issuer, user.subject, Date.now()).first();
+  return { active: row.active };
+}
+
+export async function revokeOtherSessions(env, user) {
+  await env.DB.prepare(
+    "DELETE FROM workspace_sessions WHERE issuer = ? AND subject = ? AND token_hash <> ?"
+  ).bind(user.issuer, user.subject, user.token_hash).run();
 }

@@ -1,4 +1,4 @@
-import { configFor, finishLogin, getSession, logout, startLogin } from "./identity.js";
+import { configFor, finishLogin, getSession, logout, startLogin, sessionSummary, revokeOtherSessions } from "./identity.js";
 
 const css = `
 :root{color-scheme:dark;font:16px/1.6 system-ui;background:#06111f;color:#eaf4ff}
@@ -10,7 +10,7 @@ button{background:#8dccff;color:#0b1c32;border:0;border-radius:.5rem;padding:.45
 `;
 const words = {
   fr: {
-    title: "Espace CRYPT4", home: "Accueil CRYPT4", alt: "English", signIn: "Continuer avec TAKATAK",
+    sessions: "Connexions à l’espace", active: "Sessions actives", revokeOthers: "Déconnecter les autres sessions", sessionNote: "Cette action conserve votre connexion actuelle. Elle ne déconnecte pas la messagerie Android ni votre compte TAKATAK.", revoked: "Les autres sessions de cet espace ont été déconnectées.", title: "Espace CRYPT4", home: "Accueil CRYPT4", alt: "English", signIn: "Continuer avec TAKATAK",
     unavailable: "La connexion TAKATAK attend l’enregistrement du client CRYPT4.",
     failed: "La connexion n’a pas abouti. Réessayez depuis cette page.", signOut: "Se déconnecter",
     organizations: "Mes organisations", empty: "Aucun accès CRYPT4 n’est associé à ce compte.",
@@ -20,7 +20,7 @@ const words = {
     review: "Traiter", close: "Clore", org_admin: "Administration", member: "Membre",
   },
   en: {
-    title: "CRYPT4 workspace", home: "CRYPT4 home", alt: "Français", signIn: "Continue with TAKATAK",
+    sessions: "Workspace connections", active: "Active sessions", revokeOthers: "Sign out other sessions", sessionNote: "Your current connection stays active. This does not sign out Android messaging or your TAKATAK account.", revoked: "Other sessions in this workspace have been signed out.", title: "CRYPT4 workspace", home: "CRYPT4 home", alt: "Français", signIn: "Continue with TAKATAK",
     unavailable: "TAKATAK sign-in is awaiting CRYPT4 client registration.",
     failed: "Sign-in did not complete. Try again from this page.", signOut: "Sign out",
     organizations: "My organizations", empty: "There is no CRYPT4 access associated with this account.",
@@ -61,7 +61,7 @@ async function inbox(env, user) {
   return result.results;
 }
 
-function render(locale, config, data, submitted, failed) {
+function render(locale, config, data, submitted, failed, sessions, revoked) {
   const c = words[locale];
   const paths = localLinks(locale);
   const title = escape(c.title);
@@ -74,6 +74,7 @@ function render(locale, config, data, submitted, failed) {
     const items = data.memberships.map((org) => `<li>${escape(org.name)} · ${escape(c[org.role])}</li>`).join("");
     access = `<section><h2>${c.organizations}</h2>${items ? "<ul>" + items + "</ul>" : "<p>" + c.empty + "</p>"}</section>`;
   }
+  if (sessions) access += `<section><h2>${c.sessions}</h2><p>${c.active}: ${sessions.active}</p><p>${c.sessionNote}</p>${revoked ? `<p role="status">${c.revoked}</p>` : ""}<form method="post" action="/v1/session/revoke-others?lang=${locale}"><button>${c.revokeOthers}</button></form></section>`;
   const rows = submitted?.map((item) => {
     const next = { received: "in_review", in_review: "closed" }[item.status];
     const update = next ? `<form method="post" action="/v1/operator/intake/${escape(item.id)}/${next}?lang=${locale}"><button>${next === "closed" ? c.close : c.review}</button></form>` : "";
@@ -104,19 +105,19 @@ export async function workspaceRoute(request, env, json, headers) {
     const data = user ? await accountData(env, user) : null;
     const submitted = data?.operator ? await inbox(env, user) : null;
     const failed = url.searchParams.has(english ? "signin" : "connexion");
-    return new Response(render(locale, config, data, submitted, failed), {
+    return new Response(render(locale, config, data, submitted, failed, user ? await sessionSummary(env, user) : null, url.searchParams.get("sessions") === "revoked"), {
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
     });
   }
 
-  if (path === "/v1/session/context") {
+  if (path === "/v1/session/context" || path === "/v1/session/summary") {
     if (!["GET", "HEAD"].includes(request.method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
     const user = await getSession(request, env, config);
     if (!user) return json(401, { error: "sign_in_required" });
-    return json(200, await accountData(env, user));
+    return json(200, path === "/v1/session/summary" ? await sessionSummary(env, user) : await accountData(env, user));
   }
 
-  if (path !== "/auth/logout" && !path.startsWith("/v1/operator/")) return null;
+  if (path !== "/auth/logout" && path !== "/v1/session/revoke-others" && !path.startsWith("/v1/operator/")) return null;
   if (request.method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
@@ -128,6 +129,10 @@ export async function workspaceRoute(request, env, json, headers) {
 
   const user = await getSession(request, env, config);
   if (!user) return json(401, { error: "sign_in_required" });
+  if (path === "/v1/session/revoke-others") {
+    await revokeOtherSessions(env, user);
+    return new Response(null, { status: 303, headers: { ...headers, Location: localLinks(locale).self + "?sessions=revoked" } });
+  }
   const match = path.match(/^\/v1\/operator\/intake\/([a-f\d-]{36})\/(in_review|closed)$/);
   if (!match) return json(404, { error: "not_found" });
   const [, id, next] = match;
