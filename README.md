@@ -25,3 +25,17 @@ Les routes `/espace/` et `/en/workspace/` utilisent OIDC avec TAKATAK, PKCE S256
 L’identité reconnue par TAKATAK ne suffit pas pour accéder aux organisations. Le rôle doit être accordé localement au couple émetteur et sujet vérifié. L’opérateur CRYPT4 est distinct de l’administrateur d’une organisation. Seul l’opérateur accède aux demandes saisies sur la vitrine et peut les traiter.
 
 L’administration SQLite est disponible depuis le conteneur avec `node scripts/access.mjs` et `CRYPT4_DATABASE` pointant vers la base du service. Les commandes `organization`, `member`, `operator`, `revoke-member` et `revoke-operator` opèrent sur les autorisations CRYPT4. Sur D1, appliquer les attributions par l’accès administrateur à la base, hors de l’API publique. Éviter toute attribution par courriel ou par nom affiché. Les tests OIDC utilisent un émetteur de test et ne remplacent pas une connexion réelle à TAKATAK.
+
+## Connexions à l’espace
+
+L’espace FR/EN affiche le nombre de sessions actives du compte et permet de
+déconnecter les autres sessions CRYPT4 en conservant la session courante.
+`GET /v1/session/summary` retourne uniquement ce nombre.
+`POST /v1/session/revoke-others` exige une session valide et une requête de même
+origine. La révocation concerne uniquement le couple émetteur/sujet connecté.
+Les sessions expirées ne sont pas comptées. Aucun jeton ou identifiant interne
+de session n’est affiché. Cette action ne révoque pas les appareils Matrix,
+les clés de messagerie ou les sessions globales TAKATAK.
+
+Les vérifications web GitHub exécutent les tests et la compilation sans accès
+au serveur MIMT. Cette évolution ne déclenche aucun déploiement de production.
