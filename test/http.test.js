@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { request } from "node:http";
+import { once } from "node:events";
+import { createAppServer } from "../scripts/http.mjs";
+import app from "../worker/index.js";
+import { openDatabase } from "../scripts/sqlite.mjs";
+
+async function start(t, application, env = {}) {
+  const server = createAppServer(application, env, new URL("https://crypt4.example.test"));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  return (path, method = "GET") => new Promise((resolve, reject) => {
+    const req = request({ hostname: "127.0.0.1", port: server.address().port, path, method }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (part) => { body += part; });
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("HTTP adapter preserves both OIDC redirect cookies including expiry commas", async (t) => {
+  const cookies = [
+    "__Host-crypt4_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+    "__Host-crypt4_session=test; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=Wed, 09 Jun 2027 10:18:14 GMT",
+  ];
+  const call = await start(t, { async fetch(req) {
+    assert.equal(req.url, "https://crypt4.example.test/auth/callback?code=test");
+    const headers = new Headers({ Location: "/espace/", "Cache-Control": "no-store" });
+    cookies.forEach((cookie) => headers.append("Set-Cookie", cookie));
+    return new Response(null, { status: 303, headers });
+  } });
+  const response = await call("/auth/callback?code=test");
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.location, "/espace/");
+  assert.equal(response.headers["cache-control"], "no-store");
+  assert.deepEqual(response.headers["set-cookie"], cookies);
+  assert.equal(response.body, "");
+});
+
+test("Node HTTP adapter serves real workspace, readiness and rejects foreign URLs", async (t) => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const call = await start(t, app, { DB: db });
+  assert.equal((await call("/readyz")).status, 200);
+  assert.match((await call("/espace/")).body, /Espace CRYPT4/);
+  assert.equal((await call("/espace/", "HEAD")).body, "");
+  assert.equal((await call("/v1/session/context")).status, 401);
+  assert.equal((await call("//other.example/path")).status, 400);
+  assert.equal((await call("/\\other.example/path")).status, 400);
+});
+
+test("HTTP adapter handles application failure without leaking details", async (t) => {
+  const call = await start(t, { async fetch() { throw new Error("private diagnostic"); } });
+  const response = await call("/");
+  assert.equal(response.status, 500);
+  assert.equal(response.body, "");
+});
