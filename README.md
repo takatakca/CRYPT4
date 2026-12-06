@@ -25,6 +25,10 @@ Les tests PostgreSQL (`test/postgres.test.js`) s’exécutent quand `CRYPT4_TEST
 
 Avant la collecte publique, compléter le parcours opérateur, les limites d’abus, la politique de conservation et la validation de la confidentialité. Le prochain lot produit couvre l’inscription CRYPT4 chez TAKATAK, l’isolation par entreprise et le pilote Android. La vitrine et les services téléphoniques existants de MIMT suivent leur propre cycle de publication.
 
+## Transparence sécurité
+
+Le centre de transparence bilingue est disponible à `/securise/securite/` et `/en/secure/security/`. Il distingue les contrôles présents dans le code des fonctions qui ne sont pas encore disponibles en production. Voir `docs/COMPETITOR-CRYPTCOM.md` pour l'analyse du concurrent direct.
+
 ## Espace et accès
 
 Les routes `/espace/` et `/en/workspace/` utilisent OIDC avec TAKATAK, PKCE S256 et un rappel `/auth/callback`. Enregistrer un client distinct par environnement. Fournir `CRYPT4_AUTH_ORIGIN`, `TAKATAK_ISSUER`, `TAKATAK_CLIENT_ID` et, pour un client confidentiel, `TAKATAK_CLIENT_SECRET`. Pour Node, l’origine est reprise de `CRYPT4_ORIGIN`. Les sessions de l’espace durent huit heures. L’API `GET /v1/session/context` montre les autorisations en vigueur.
