@@ -78,3 +78,26 @@ test("security transparency center is bilingual and distinguishes implemented fr
   assert.match(en.body, /Capabilities not represented as available/);
   assert.equal((await call("/securise/securite/", "POST")).status, 405);
 });
+
+test("Node adapter sets the client address itself and ignores spoofed address headers", async (t) => {
+  const seen = [];
+  const echo = { async fetch(req) {
+    seen.push([req.headers.get("x-crypt4-client-ip"), req.headers.get("cf-connecting-ip")]);
+    return new Response(null, { status: 204 });
+  } };
+  const send = (call, headers) => new Promise((resolve, reject) => {
+    const req = request({ hostname: "127.0.0.1", port: call.port, path: "/", headers }, (res) => { res.resume(); res.on("end", resolve); });
+    req.on("error", reject);
+    req.end();
+  });
+  for (const hops of [0, 1]) {
+    const server = createAppServer(echo, {}, new URL("https://crypt4.example.test"), { trustedProxyHops: hops });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    await send({ port: server.address().port }, {
+      "x-crypt4-client-ip": "10.9.9.9", "cf-connecting-ip": "10.8.8.8", "x-forwarded-for": "10.7.7.7, 192.0.2.44",
+    });
+  }
+  assert.deepEqual(seen, [["127.0.0.1", null], ["192.0.2.44", null]]);
+});

@@ -1,7 +1,17 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 
-export function createAppServer(app, env, origin) {
+// Address used for abuse limits. With trustedProxyHops = n (n reverse proxies in
+// front of the service, e.g. 1 for Coolify/Traefik), the client is the n-th
+// X-Forwarded-For entry from the right; otherwise the TCP peer is used.
+export function clientAddress(incoming, trustedProxyHops = 0) {
+  const peer = incoming.socket?.remoteAddress ?? "unknown";
+  if (!trustedProxyHops) return peer;
+  const forwarded = String(incoming.headers["x-forwarded-for"] ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+  return forwarded[forwarded.length - trustedProxyHops] ?? peer;
+}
+
+export function createAppServer(app, env, origin, { trustedProxyHops = 0 } = {}) {
   const server = createServer(async (incoming, outgoing) => {
     if (!incoming.url?.startsWith("/") || incoming.url.startsWith("//")) {
       outgoing.writeHead(400).end();
@@ -14,9 +24,15 @@ export function createAppServer(app, env, origin) {
         outgoing.writeHead(400).end();
         return;
       }
+      const requestHeaders = new Headers();
+      for (const [name, value] of Object.entries(incoming.headers)) {
+        if (name === "cf-connecting-ip" || name === "x-crypt4-client-ip") continue;
+        for (const item of Array.isArray(value) ? value : [value]) requestHeaders.append(name, item);
+      }
+      requestHeaders.set("x-crypt4-client-ip", clientAddress(incoming, trustedProxyHops));
       const request = new Request(url, {
         method: incoming.method,
-        headers: incoming.headers,
+        headers: requestHeaders,
         ...(hasBody ? { body: Readable.toWeb(incoming), duplex: "half" } : {}),
       });
       const result = await app.fetch(request, env);

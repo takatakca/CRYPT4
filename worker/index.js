@@ -56,6 +56,46 @@ function normalize(input) {
   return { kind: input.kind, locale: input.locale, organization, email, notice };
 }
 
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Client address: Cloudflare sets CF-Connecting-IP for the Worker; the Node
+// adapter (scripts/http.mjs) removes client-supplied copies of both headers and
+// sets X-CRYPT4-Client-IP itself.
+function clientAddress(request) {
+  return request.headers.get("cf-connecting-ip") ?? request.headers.get("x-crypt4-client-ip") ?? "unknown";
+}
+
+function limitSetting(value, fallback, max) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 1 && number <= max ? number : fallback;
+}
+
+// Counts distinct new idempotency keys per hashed client address in a sliding
+// window. Returns false when allowed, the Retry-After seconds when limited, or
+// null when the limiter storage is unavailable (the request is then refused).
+async function rateLimited(request, env, key) {
+  const limit = limitSetting(env.INTAKE_RATE_MAX, 5, 1000);
+  const windowSeconds = limitSetting(env.INTAKE_RATE_WINDOW_SECONDS, 600, 86400);
+  const now = Date.now();
+  const since = now - windowSeconds * 1000;
+  try {
+    const client = await sha256Hex("crypt4-intake-rate:" + clientAddress(request));
+    await env.DB.prepare("DELETE FROM intake_attempts WHERE created_at <= ?").bind(since).run();
+    await env.DB.prepare(
+      "INSERT INTO intake_attempts (client_hash, request_key, created_at) VALUES (?, ?, ?) ON CONFLICT(client_hash, request_key) DO NOTHING"
+    ).bind(client, key, now).run();
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS attempts FROM intake_attempts WHERE client_hash = ? AND created_at > ?"
+    ).bind(client, since).first();
+    return Number(row.attempts) > limit ? windowSeconds : false;
+  } catch {
+    return null;
+  }
+}
+
 async function submit(request, env) {
   if (env.INTAKE_ENABLED === "false" || !env.DB) return json(503, { error: "intake_unavailable" });
   if (request.headers.get("origin") !== new URL(request.url).origin) return json(403, { error: "origin" });
@@ -68,9 +108,17 @@ async function submit(request, env) {
   const input = normalize(await readBody(request));
   if (!input) return json(400, { error: "invalid_request" });
 
-  const bytes = new TextEncoder().encode(JSON.stringify(input));
-  const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
-    (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const fingerprint = await sha256Hex(JSON.stringify(input));
+  // An accepted request can always be retried, even after the client hit the limit.
+  const existing = await env.DB.prepare("SELECT id, fingerprint FROM intake WHERE request_key = ?").bind(key).first();
+  if (existing) {
+    return existing.fingerprint === fingerprint
+      ? json(200, { receipt: existing.id })
+      : json(409, { error: "idempotency_conflict" });
+  }
+  const limited = await rateLimited(request, env, key);
+  if (limited === null) return json(503, { error: "storage_unavailable" });
+  if (limited) return json(429, { error: "rate_limited" }, { "Retry-After": String(limited) });
   const receipt = crypto.randomUUID();
   await env.DB.prepare(
     "INSERT INTO intake (id, request_key, fingerprint, kind, organization, email, locale, notice_version, created_at) " +

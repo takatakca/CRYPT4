@@ -29,6 +29,12 @@ Avant la collecte publique, compléter le parcours opérateur, les limites d’a
 
 Le centre de transparence bilingue est disponible à `/securise/securite/` et `/en/secure/security/`. Il distingue les contrôles présents dans le code des fonctions qui ne sont pas encore disponibles en production. Voir `docs/COMPETITOR-CRYPTCOM.md` pour l'analyse du concurrent direct.
 
+## Limite d’abus de la réception
+
+Chaque adresse client peut créer au plus `CRYPT4_INTAKE_RATE_MAX` nouvelles demandes (5 par défaut) par fenêtre de `CRYPT4_INTAKE_RATE_WINDOW_SECONDS` secondes (600 par défaut). Au-delà, l’API répond `429 rate_limited` avec `Retry-After`. Une requête déjà acceptée peut toujours être répétée avec la même clé d’idempotence. Seule une empreinte SHA-256 de l’adresse est conservée (table `intake_attempts`), et elle est purgée dès qu’elle sort de la fenêtre. Si le stockage de la limite est indisponible, la demande est refusée (`503`).
+
+L’adresse vient de `CF-Connecting-IP` pour le Worker. L’adaptateur Node supprime les en-têtes d’adresse fournis par le client et utilise l’adresse TCP, ou, avec `CRYPT4_TRUSTED_PROXY_HOPS=n`, la n-ième entrée de `X-Forwarded-For` en partant de la droite. **Sur Coolify (Traefik devant le service), fixer `CRYPT4_TRUSTED_PROXY_HOPS=1`**, sinon tous les clients partagent la même limite. Sur D1, appliquer la migration `drizzle/0002_intake_rate_limit.sql` avant de déployer ce code.
+
 ## Espace et accès
 
 Les routes `/espace/` et `/en/workspace/` utilisent OIDC avec TAKATAK, PKCE S256 et un rappel `/auth/callback`. Enregistrer un client distinct par environnement. Fournir `CRYPT4_AUTH_ORIGIN`, `TAKATAK_ISSUER`, `TAKATAK_CLIENT_ID` et, pour un client confidentiel, `TAKATAK_CLIENT_SECRET`. Pour Node, l’origine est reprise de `CRYPT4_ORIGIN`. Les sessions de l’espace durent huit heures. L’API `GET /v1/session/context` montre les autorisations en vigueur.

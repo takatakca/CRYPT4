@@ -1,6 +1,6 @@
 # CRYPT4 — Status / handoff
 
-**Updated:** 2026-12-06 10:22 (Montréal)  
+**Updated:** 2026-12-06 13:30 (Montréal)  
 **Maintainer note:** Taktak  
 **Repository:** https://github.com/takatakca/CRYPT4  
 **Branch:** main  
@@ -45,7 +45,7 @@
 1. ~~Implement and test a PostgreSQL-backed persistence adapter and migrations~~ — done; PR #10 merged as `f37f435`; CI green.
 2. ~~Add PostgreSQL integration tests~~ — done (`test/postgres.test.js`, CI `postgres:16` service). Optional follow-up: swap the in-repo client for `pg` when dependency installs are available.
 3. Verify the real TAKATAK production OIDC registration and callback configuration without disclosing credentials.
-4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement.
+4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement. **Rate limiting:** implemented on `feature/intake-rate-limit` (see `docs/notes/2026-12-06-intake-rate-limit.md`); on Coolify set `CRYPT4_TRUSTED_PROXY_HOPS=1`; on D1 apply migration 0002 first. Retention duration, SMTP acknowledgement, backups/restore remain owner decisions or need Coolify access.
 5. Confirm the actual Coolify service, PostgreSQL endpoint, production hostname, TLS, environment variables, and release/rollback plan.
 6. Deploy only after the blockers above are closed; then verify the exact production commit, `/healthz`, `/readyz`, real TAKATAK sign-in, tenant isolation, and permitted workflows. Keep public intake off until separately approved.
 7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4's bilingual security transparency center was merged in PR #11 as `9d77be0` after CI run `47666796653` passed.
@@ -62,3 +62,5 @@
 - 2026-12-06 10:22 — Taktak: direct competitor CryptCom reviewed against its official site and public EULA; analysis saved in `docs/COMPETITOR-CRYPTCOM.md`. Public MIMT CRYPT4 pages checked live and still describe an invite-only pilot. Security transparency center, bilingual route tests, competitor analysis and handoff update merged via PR #11 as `9d77be0`; CI run `47666796653` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL service. No live deployment was made. The exact production origin, Coolify service/database, TAKATAK OIDC registration, SMTP config, Matrix homeserver, Android signing/release and device tests remain unverified or owner-dependent.
 
 - 2026-12-06 10:22 — Taktak: cross-repository check of `takatakca/mimtcaapp` confirmed CRYPT4 website PR #112 merged and SHA-verification PR #129 merged; current MIMT app repo main observed as `8c48b248`. Its issue #128 remains open and records Coolify API 401 and stale website manifest; administrator replacement of `COOLIFY_TOKEN` is owner-dependent. Public `mimt.ca/securise/` and `/en/secure/` still present the CRYPT4 invite-only pilot wording. No MIMT or CRYPT4 production deployment was triggered from this session.
+
+- 2026-12-06 13:30 — Taktak: finalization resume. Root cause of the 2026-12-05 PR #10 merge refusal: the agent session's own permission control, not GitHub (main unprotected, no rulesets/required checks, PR `clean`, CI green). PR #10 since merged by `takatakca` (`f37f435`). Implemented intake abuse limiting (distinct new keys per hashed client address, 429 + Retry-After, idempotent retries unaffected, fail-closed) with migrations for SQLite/D1/PostgreSQL and Node adapter anti-spoofing of client address headers; tests pass locally on PostgreSQL 16 (OIDC test needs `jose`, CI only). Live check: `mimt.ca/securise/` 200, still pilot wording. No Coolify access in session; production deployment, OIDC registration and DNS remain owner-dependent. No deployment, external message or purchase.
