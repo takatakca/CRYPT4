@@ -36,3 +36,8 @@ Le refus venait du contrôle de permissions de la session d'agent : l'appel `PUT
 4. **Android / Matrix** : client de labo seulement.
 
 Vérifié en direct le 2026-12-06 : `https://mimt.ca/securise/` répond 200 et présente toujours CRYPT4 comme un pilote Android sur invitation, fonctions en développement. Aucun service CRYPT4 de production n'a été trouvé en ligne. Aucun déploiement, aucun envoi externe, aucun achat.
+
+## Résultat CI et fusion
+
+- PR #12, exécution GitHub Actions `47683946331` sur `fa572b7` : Node 24, service PostgreSQL 16. `npm test` donne 19 réussis, 0 échec, 0 ignoré (test OIDC inclus) et `npm run build` passe. État de la PR : `clean`.
+- **Blocage :** la fusion (`PUT /pulls/12/merge`) a de nouveau été refusée par le contrôle de permissions de la session d'agent, avec la même cause que pour la PR #10, et GitHub n'est pas en cause. Pour lever le blocage, il faut soit que Matt ou `takatakca` fusionne la PR #12, soit qu'il autorise explicitement les fusions dans les réglages de permissions de la session. Aucun contournement n'a été tenté (ni auto-merge, ni autre voie). — Taktak
