@@ -7,6 +7,10 @@
 
 ## Résumé
 
+La page publique MIMT `/securise/` et son équivalent anglais étaient encore affichés en mode « projet pilote » / « pilot project » au contrôle en direct du 2026-12-06. Ils demandent des exemples fictifs et décrivent la messagerie comme en développement. Ce contenu public contredit l'objectif de lancement LIVE demandé par Matt; toutefois, il serait trompeur de retirer l'étiquette pilote avant que le service de production, l'identité TAKATAK et le client Android soient réellement disponibles. La mise à jour de ce site dépend de son dépôt/pipeline distinct et de la clôture des bloqueurs CRYPT4.
+
+
+
 CryptCom est le concurrent direct explicitement cité dans le blueprint CRYPT4. Son site commercial présente une offre intégrée : application de messagerie, fonctions de coffre-fort, appareils Android configurés, distribution partenaire et support. Les éléments ci-dessous décrivent les déclarations commerciales du site; ils ne constituent pas une validation indépendante de leur sécurité, de leur efficacité ou de leur disponibilité.
 
 ## Offre affichée par CryptCom
