@@ -43,7 +43,8 @@
 4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement.
 5. Confirm the actual Coolify service, PostgreSQL endpoint, production hostname, TLS, environment variables, and release/rollback plan.
 6. Deploy only after the blockers above are closed; then verify the exact production commit, `/healthz`, `/readyz`, real TAKATAK sign-in, tenant isolation, and permitted workflows. Keep public intake off until separately approved.
-7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. A bilingual security transparency center has been added on branch `feature/security-transparency-center`; PR/CI must be verified before merge.
+7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4 now has a bilingual security transparency center on PR #11. CI run `47666796653` is in progress; do not merge until green.
+8. Public MIMT `/securise/` and `/en/secure/` pages were checked live on 2026-12-06 and still describe CRYPT4 as an invite-only pilot with features in development. Do not remove those disclosures until the production stack and customer workflows are actually live; page ownership is in a separate MIMT site repository/pipeline.
 
 ## Audit trail
 
@@ -52,3 +53,5 @@
 - 2026-12-05 ~23:05 — Taktak: PR #10 opened. GitHub Actions run `47605489318` (Node 24, PostgreSQL service 16.16) green: `npm test` 15 passed / 0 failed / 0 skipped (OIDC test included), `npm run build` OK. **Blocked:** the session refused the merge of PR #10 into main, so it is left for Matt to merge (no deployment is triggered by this workflow).
 
 - 2026-12-06 10:22 — Taktak: fresh audit found PR #10 merged at `f37f435`; run `47653851247` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL 16 CI service. Created branch `feature/security-transparency-center` with a bilingual security transparency page, navigation link, route tests, and CryptCom competitor comparison. No Coolify, production DNS, TAKATAK production OIDC registration, SMTP delivery, Android signing/release, or live Matrix service access is available in this session. No production deployment or external communication performed.
+
+- 2026-12-06 10:22 — Taktak: direct competitor CryptCom reviewed against its official site and public EULA; analysis saved in `docs/COMPETITOR-CRYPTCOM.md`. Public MIMT CRYPT4 pages checked live and still describe an invite-only pilot. New bilingual security transparency center is on PR #11 (`feature/security-transparency-center`); run `47666796653` is still in progress. No live deployment was made. The exact production origin, Coolify service/database, TAKATAK OIDC registration, SMTP config, Matrix homeserver, Android signing/release and device tests remain unverified or owner-dependent.
