@@ -4,12 +4,13 @@
 **Maintainer note:** Taktak  
 **Repository:** https://github.com/takatakca/CRYPT4  
 **Branch:** main  
-**Verified main HEAD:** `f37f43563d53deb0af984a92c03f5561d8cf8eb3`
+**Verified main HEAD:** `9d77be0d92f93fe9df339934e6b61d8383bb9b29`
 
 ## Verified baseline
 
 - PR #9 (`fix/node-session-cookies`) is merged into main. Merge commit: `efa0652`; underlying fix: `0e8f4ada` (“Preserve separate authentication cookies in Node HTTP responses”).
 - PR #10 (`feature/postgres-persistence`) is now merged into main. Merge commit: `f37f43563d53deb0af984a92c03f5561d8cf8eb3`; implementation commit: `061499a`. The previous note saying PR #10 awaited Matt is stale and superseded.
+- PR #11 (`feature/security-transparency-center`) was merged as `9d77be0d92f93fe9df339934e6b61d8383bb9b29` after CI run `47666796653` passed. It adds the bilingual security transparency center, route tests, and the CryptCom comparison.
 - GitHub reports no open pull requests and no open issues at this audit.
 - GitHub Actions run `47653851247` (“CRYPT4 web checks”) for merge commit `f37f435` completed successfully. The `verify` job passed `npm ci`, `npm test`, and `npm run build`; its PostgreSQL 16 service was healthy for CI integration tests.
 - The current README still describes a private review and fictitious demo/partner submissions; it explicitly says Android and communications features are planned.
@@ -43,7 +44,7 @@
 4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement.
 5. Confirm the actual Coolify service, PostgreSQL endpoint, production hostname, TLS, environment variables, and release/rollback plan.
 6. Deploy only after the blockers above are closed; then verify the exact production commit, `/healthz`, `/readyz`, real TAKATAK sign-in, tenant isolation, and permitted workflows. Keep public intake off until separately approved.
-7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4 now has a bilingual security transparency center on PR #11. CI run `47666796653` is in progress; do not merge until green.
+7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4's bilingual security transparency center was merged in PR #11 as `9d77be0` after CI run `47666796653` passed.
 8. Public MIMT `/securise/` and `/en/secure/` pages were checked live on 2026-12-06 and still describe CRYPT4 as an invite-only pilot with features in development. Do not remove those disclosures until the production stack and customer workflows are actually live; page ownership is in a separate MIMT site repository/pipeline.
 
 ## Audit trail
@@ -54,4 +55,4 @@
 
 - 2026-12-06 10:22 — Taktak: fresh audit found PR #10 merged at `f37f435`; run `47653851247` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL 16 CI service. Created branch `feature/security-transparency-center` with a bilingual security transparency page, navigation link, route tests, and CryptCom competitor comparison. No Coolify, production DNS, TAKATAK production OIDC registration, SMTP delivery, Android signing/release, or live Matrix service access is available in this session. No production deployment or external communication performed.
 
-- 2026-12-06 10:22 — Taktak: direct competitor CryptCom reviewed against its official site and public EULA; analysis saved in `docs/COMPETITOR-CRYPTCOM.md`. Public MIMT CRYPT4 pages checked live and still describe an invite-only pilot. New bilingual security transparency center is on PR #11 (`feature/security-transparency-center`); run `47666796653` is still in progress. No live deployment was made. The exact production origin, Coolify service/database, TAKATAK OIDC registration, SMTP config, Matrix homeserver, Android signing/release and device tests remain unverified or owner-dependent.
+- 2026-12-06 10:22 — Taktak: direct competitor CryptCom reviewed against its official site and public EULA; analysis saved in `docs/COMPETITOR-CRYPTCOM.md`. Public MIMT CRYPT4 pages checked live and still describe an invite-only pilot. Security transparency center, bilingual route tests, competitor analysis and handoff update merged via PR #11 as `9d77be0`; CI run `47666796653` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL service. No live deployment was made. The exact production origin, Coolify service/database, TAKATAK OIDC registration, SMTP config, Matrix homeserver, Android signing/release and device tests remain unverified or owner-dependent.
