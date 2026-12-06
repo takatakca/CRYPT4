@@ -47,3 +47,8 @@
 1. Fusionner après une CI verte.
 2. Côté Coolify (geste humain ou accès confirmé) : créer la ressource PostgreSQL auto-hébergée, injecter `DATABASE_URL` comme secret dans le service CRYPT4, puis vérifier `/readyz`. Sauvegarde et restauration à prouver avant toute donnée réelle.
 3. Passer ensuite au blocage 2 (client OIDC TAKATAK de production).
+
+## Résultat CI et blocage
+
+- PR #10, exécution GitHub Actions `47605489318` sur `061499a` : Node 24, service `postgres:16` (16.16). `npm test` donne 15 réussis, 0 échec, 0 ignoré (le test OIDC avec `jose` réel est inclus) et `npm run build` passe.
+- **Blocage :** la fusion de la PR #10 dans `main` a été refusée dans la session (permission). Elle reste à faire par Matt. — Taktak
