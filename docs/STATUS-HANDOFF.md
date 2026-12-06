@@ -4,7 +4,7 @@
 **Maintainer note:** Taktak  
 **Repository:** https://github.com/takatakca/CRYPT4  
 **Branch:** main  
-**Verified main HEAD:** `9d77be0d92f93fe9df339934e6b61d8383bb9b29`
+**Verified main HEAD:** `7f41b8cb611c9ccb1e54685d1400bfd6ecb1dcaf`
 
 ## Verified baseline
 
@@ -24,6 +24,9 @@
 3. **Production hosting and domain not verified:** no live Coolify service, production origin, DNS/certificate, PostgreSQL service, backup/restore proof, or deployment result was available in the inspected repository evidence. Blueprint hostnames are proposals only.
 4. **Public intake is not launch-ready:** intake is disabled by default and the page copy explicitly requests fictitious information for private review. Do not enable public intake or accept real customer information until the database, privacy/retention, abuse controls, operational workflow, and approved SMTP-only acknowledgement path are implemented and verified.
 5. **Android/messaging is not a production client:** current Android deliverable is explicitly a lab client connected to a local test Matrix server; keys are in memory. Do not represent it as a live secure communications release.
+
+
+9. **MIMT.CA public-site integration is a separate repository:** `takatakca/mimtcaapp` PR #112 (CRYPT4 bilingual product page) is merged; PR #129 (live SHA verification) is merged; its current main observed in this audit is `8c48b24810694dbd8ef0e2e9e210f3c39fc18e1b`. The live public page still describes CRYPT4 as an invite-only pilot. Owner-side deployment is blocked by open `mimtcaapp` issue #128, which records Coolify API HTTP 401 and a stale website manifest. The issue requests an administrator to replace the `COOLIFY_TOKEN` secret with an authorized token and verify deployment. Do not request or store the token in chat. Do not claim MIMT site integration is LIVE until exact production SHAs are verified.
 
 ## Permanent operating constraints
 
@@ -56,3 +59,5 @@
 - 2026-12-06 10:22 — Taktak: fresh audit found PR #10 merged at `f37f435`; run `47653851247` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL 16 CI service. Created branch `feature/security-transparency-center` with a bilingual security transparency page, navigation link, route tests, and CryptCom competitor comparison. No Coolify, production DNS, TAKATAK production OIDC registration, SMTP delivery, Android signing/release, or live Matrix service access is available in this session. No production deployment or external communication performed.
 
 - 2026-12-06 10:22 — Taktak: direct competitor CryptCom reviewed against its official site and public EULA; analysis saved in `docs/COMPETITOR-CRYPTCOM.md`. Public MIMT CRYPT4 pages checked live and still describe an invite-only pilot. Security transparency center, bilingual route tests, competitor analysis and handoff update merged via PR #11 as `9d77be0`; CI run `47666796653` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL service. No live deployment was made. The exact production origin, Coolify service/database, TAKATAK OIDC registration, SMTP config, Matrix homeserver, Android signing/release and device tests remain unverified or owner-dependent.
+
+- 2026-12-06 10:22 — Taktak: cross-repository check of `takatakca/mimtcaapp` confirmed CRYPT4 website PR #112 merged and SHA-verification PR #129 merged; current MIMT app repo main observed as `8c48b248`. Its issue #128 remains open and records Coolify API 401 and stale website manifest; administrator replacement of `COOLIFY_TOKEN` is owner-dependent. Public `mimt.ca/securise/` and `/en/secure/` still present the CRYPT4 invite-only pilot wording. No MIMT or CRYPT4 production deployment was triggered from this session.
