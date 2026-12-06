@@ -157,7 +157,7 @@ function render(locale) {
 <script type="module" src="/intake.js"></script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${c.workspace}">${c.nav}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
+<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${c.workspace}">${c.nav}</a><a href="${locale === "fr" ? "/securise/securite/" : "/en/secure/security/"}">${locale === "fr" ? "Sécurité" : "Security"}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
 <main class="wrap">
 <section class="hero">
 <div><div class="eyebrow">${c.label}</div><h1>${c.headline}<span>${c.emphasis}</span></h1><p>${c.desc}</p><a class="button" href="#demande">${c.action}</a></div>
@@ -214,11 +214,76 @@ form.addEventListener("submit", async (event) => {
 });
 `;
 
+
+const securityCopy = {
+  fr: {
+    title: "Centre de transparence sécurité · CRYPT4",
+    heading: "La sécurité, sans promesses floues.",
+    intro: "Voyez ce qui est réellement livré dans le portail CRYPT4 et ce qui doit encore être validé avant d'être présenté comme une protection disponible.",
+    implemented: "Fonctions présentes dans le code",
+    items: [
+      ["Connexion OIDC avec PKCE S256", "Le portail prend en charge le flux Authorization Code avec PKCE S256, la validation de l'émetteur et de l'audience, et des cookies de session sécurisés. La connexion réelle dépend de l'enregistrement TAKATAK de production."],
+      ["Gestion des sessions du portail", "Le membre peut consulter le nombre de sessions actives et fermer les autres sessions CRYPT4 tout en conservant la session courante."],
+      ["Autorisations par organisation", "Les rôles CRYPT4 sont accordés au couple émetteur/sujet vérifié. L'identité seule ne donne pas accès à une organisation."],
+      ["Persistance PostgreSQL en production", "Le runtime de production exige DATABASE_URL et refuse le repli sur SQLite. Le service et sa base de production doivent encore être raccordés et vérifiés dans Coolify."]
+    ],
+    pending: "Fonctions non déclarées comme disponibles",
+    pendingText: "La messagerie chiffrée multi-appareils, les appels audio/vidéo, le coffre-fort, la récupération de clés, l'inscription Android gérée et les notifications d'urgence ne sont pas annoncés comme fonctions de production tant que leur implémentation et leur vérification indépendante ne sont pas terminées.",
+    warning: "Aucune certification ou audit indépendant n'est revendiqué. Un chiffrement de bout en bout doit être validé sur les clients, les pièces jointes, les notifications, les sauvegardes et les changements de membres avant toute promesse commerciale.",
+    home: "Accueil CRYPT4", workspace: "Espace CRYPT4", language: "English"
+  },
+  en: {
+    title: "Security transparency center · CRYPT4",
+    heading: "Security, without vague promises.",
+    intro: "See what is actually implemented in the CRYPT4 workspace and what still needs validation before it can be presented as an available protection.",
+    implemented: "Capabilities present in the code",
+    items: [
+      ["OIDC sign-in with PKCE S256", "The workspace supports Authorization Code with PKCE S256, issuer and audience validation, and secure session cookies. Real sign-in still depends on the production TAKATAK client registration."],
+      ["Workspace session controls", "Members can view the number of active sessions and close other CRYPT4 sessions while keeping the current session active."],
+      ["Organization-scoped authorization", "CRYPT4 roles are granted to the verified issuer/subject pair. Identity alone does not grant access to an organization."],
+      ["PostgreSQL production persistence", "The production runtime requires DATABASE_URL and refuses to fall back to SQLite. The production service and database still need to be connected and verified in Coolify."]
+    ],
+    pending: "Capabilities not represented as available",
+    pendingText: "Multi-device encrypted messaging, audio/video calls, a secure vault, key recovery, managed Android enrollment, and emergency notifications are not advertised as production features until implementation and independent verification are complete.",
+    warning: "No independent certification or audit is claimed. End-to-end encryption must be validated across clients, attachments, notifications, backups, and membership changes before any commercial security promise.",
+    home: "CRYPT4 home", workspace: "CRYPT4 workspace", language: "Français"
+  }
+};
+
+function renderSecurity(locale) {
+  const c = securityCopy[locale];
+  const other = locale === "fr" ? "/en/secure/security/" : "/securise/securite/";
+  const workspace = locale === "fr" ? "/espace/" : "/en/workspace/";
+  const cards = c.items.map(([title, description]) =>
+    '<article class="card"><h3>' + title + '</h3><p>' + description + '</p></article>'
+  ).join("");
+  return '<!doctype html><html lang="' + locale + '"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow"><title>' + c.title + '</title><style>' + css +
+    '</style></head><body><header><nav class="wrap"><a class="brand" href="' +
+    (locale === "fr" ? "/securise/" : "/en/secure/") + '">◈ MIMT / CRYPT4</a><div><a href="' +
+    workspace + '">' + c.workspace + '</a><a class="locale" href="' + other + '">' +
+    c.language + '</a></div></nav></header><main class="wrap"><section class="hero"><div>' +
+    '<div class="eyebrow">CRYPT4 · ' + (locale === "fr" ? "TRANSPARENCE" : "TRANSPARENCY") +
+    '</div><h1>' + c.heading + '</h1><p>' + c.intro + '</p></div></section>' +
+    '<section class="section"><h2>' + c.implemented + '</h2><div class="cards">' + cards +
+    '</div></section><section class="section"><h2>' + c.pending + '</h2><p>' +
+    c.pendingText + '</p><p role="note">' + c.warning + '</p></section></main>' +
+    '<footer class="wrap footer"><a href="' + (locale === "fr" ? "/securise/" : "/en/secure/") +
+    '">' + c.home + '</a><span>— MIMT / CRYPT4</span></footer></body></html>';
+}
+
 async function route(request, env) {
   const { pathname } = new URL(request.url);
   const method = request.method;
   const workspace = await workspaceRoute(request, env, json, headers);
   if (workspace) return workspace;
+  if (["/securise/securite/", "/securise/securite", "/en/secure/security/", "/en/secure/security"].includes(pathname)) {
+    if (!["GET", "HEAD"].includes(method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
+    return new Response(renderSecurity(pathname.startsWith("/en/") ? "en" : "fr"), {
+      headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
   if (pathname === "/v1/public/demo-requests") {
     if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
     return submit(request, env);

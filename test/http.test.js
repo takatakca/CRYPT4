@@ -61,3 +61,20 @@ test("HTTP adapter handles application failure without leaking details", async (
   assert.equal(response.status, 500);
   assert.equal(response.body, "");
 });
+
+test("security transparency center is bilingual and distinguishes implemented from unavailable features", async (t) => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const call = await start(t, app, { DB: db });
+  const fr = await call("/securise/securite/");
+  assert.equal(fr.status, 200);
+  assert.match(fr.headers["content-type"], /text\/html/);
+  assert.match(fr.body, /La sécurité, sans promesses floues/);
+  assert.match(fr.body, /Gestion des sessions du portail/);
+  assert.match(fr.body, /ne sont pas annoncés comme fonctions de production/);
+  const en = await call("/en/secure/security/");
+  assert.equal(en.status, 200);
+  assert.match(en.body, /Security, without vague promises/);
+  assert.match(en.body, /Capabilities not represented as available/);
+  assert.equal((await call("/securise/securite/", "POST")).status, 405);
+});
