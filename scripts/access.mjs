@@ -1,5 +1,5 @@
-import { openDatabase } from "./sqlite.mjs";
-
+// Grants and revocations are applied out of band, never through the public API.
+// PostgreSQL (production): set DATABASE_URL. SQLite (development): set CRYPT4_DATABASE.
 const [action, ...args] = process.argv.slice(2);
 const actions = {
   organization: {
@@ -18,25 +18,31 @@ const actions = {
   },
   "revoke-member": {
     count: 3,
-    sql: "UPDATE memberships SET revoked_at=unixepoch()*1000 WHERE organization_id=? AND issuer=? AND subject=?",
+    stamp: true,
+    sql: "UPDATE memberships SET revoked_at=? WHERE organization_id=? AND issuer=? AND subject=?",
   },
   "revoke-operator": {
     count: 2,
-    sql: "UPDATE operators SET revoked_at=unixepoch()*1000 WHERE issuer=? AND subject=?",
+    stamp: true,
+    sql: "UPDATE operators SET revoked_at=? WHERE issuer=? AND subject=?",
   },
 };
 const operation = Object.hasOwn(actions, action) ? actions[action] : null;
+const url = process.env.DATABASE_URL;
 const filename = process.env.CRYPT4_DATABASE;
-if (!filename || !operation || args.length !== operation.count || args.some((value) => !value || value.length > 255)) {
-  console.error("Set CRYPT4_DATABASE. Commands: organization <id> <name>; member <id> <issuer> <subject> <role>; operator <issuer> <subject>; revoke-member <id> <issuer> <subject>; revoke-operator <issuer> <subject>.");
+if ((!url && !filename) || !operation || args.length !== operation.count || args.some((value) => !value || value.length > 255)) {
+  console.error("Set DATABASE_URL (PostgreSQL) or CRYPT4_DATABASE (SQLite, development). Commands: organization <id> <name>; member <id> <issuer> <subject> <role>; operator <issuer> <subject>; revoke-member <id> <issuer> <subject>; revoke-operator <issuer> <subject>.");
   process.exit(2);
 }
 
-const database = openDatabase(filename);
+const database = url
+  ? await (await import("./postgres.mjs")).openPostgres(url)
+  : (await import("./sqlite.mjs")).openDatabase(filename);
 try {
-  const { changes } = database.prepare(operation.sql).bind(...args).run();
+  const params = operation.stamp ? [Date.now(), ...args] : args;
+  const { changes } = await database.prepare(operation.sql).bind(...params).run();
   console.log(changes === 1 ? "Access record updated." : "No matching access record.");
   process.exitCode = changes === 1 ? 0 : 1;
 } finally {
-  database.close();
+  await database.close();
 }

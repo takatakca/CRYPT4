@@ -2,12 +2,32 @@ import { createAppServer } from "./http.mjs";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import app from "../worker/index.js";
-import { openDatabase } from "./sqlite.mjs";
 
 const origin = new URL(process.env.CRYPT4_ORIGIN ?? "http://127.0.0.1:8080");
-const file = process.env.CRYPT4_DATABASE ?? "data/crypt4.sqlite";
-mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-const database = openDatabase(file);
+
+// Production persistence is PostgreSQL (self-hosted on Coolify) via DATABASE_URL.
+// SQLite remains available only for local development and tests.
+async function openStore() {
+  if (process.env.DATABASE_URL) {
+    const { openPostgres } = await import("./postgres.mjs");
+    return openPostgres(process.env.DATABASE_URL);
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL (PostgreSQL) is required when NODE_ENV=production; SQLite is development-only");
+  }
+  const { openDatabase } = await import("./sqlite.mjs");
+  const file = process.env.CRYPT4_DATABASE ?? "data/crypt4.sqlite";
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  return openDatabase(file);
+}
+
+let database;
+try {
+  database = await openStore();
+} catch (error) {
+  console.error("CRYPT4 storage unavailable:", error.message);
+  process.exit(1);
+}
 const env = {
   DB: database,
   INTAKE_ENABLED: process.env.CRYPT4_INTAKE_ENABLED ?? "false",
