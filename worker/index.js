@@ -157,7 +157,7 @@ function render(locale) {
 <script type="module" src="/intake.js"></script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${c.workspace}">${c.nav}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
+<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${c.workspace}">${c.nav}</a><a href="${locale === "fr" ? "/securise/securite/" : "/en/secure/security/"}">${locale === "fr" ? "Sécurité" : "Security"}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
 <main class="wrap">
 <section class="hero">
 <div><div class="eyebrow">${c.label}</div><h1>${c.headline}<span>${c.emphasis}</span></h1><p>${c.desc}</p><a class="button" href="#demande">${c.action}</a></div>
