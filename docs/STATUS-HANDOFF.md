@@ -4,7 +4,7 @@
 **Maintainer note:** Taktak  
 **Repository:** https://github.com/takatakca/CRYPT4  
 **Branch:** main  
-**Verified main HEAD:** `7f41b8cb611c9ccb1e54685d1400bfd6ecb1dcaf`
+**Verified main HEAD:** `f03bcc6abb07912a913595fdfe08b3ca3bfe3ccd`
 
 ## Verified baseline
 
@@ -13,6 +13,7 @@
 - PR #11 (`feature/security-transparency-center`) was merged as `9d77be0d92f93fe9df339934e6b61d8383bb9b29` after CI run `47666796653` passed. It adds the bilingual security transparency center, route tests, and the CryptCom comparison.
 - GitHub reports no open pull requests and no open issues at this audit.
 - GitHub Actions run `47653851247` (“CRYPT4 web checks”) for merge commit `f37f435` completed successfully. The `verify` job passed `npm ci`, `npm test`, and `npm run build`; its PostgreSQL 16 service was healthy for CI integration tests.
+- GitHub Actions run `47666906127` (“CRYPT4 web checks”) after PR #11 merge completed successfully. Its `verify` job passed `npm ci`, `npm test`, and `npm run build`.
 - The current README still describes a private review and fictitious demo/partner submissions; it explicitly says Android and communications features are planned.
 - Android README describes a local-only Matrix lab APK. It says TAKATAK account integration, Play Store distribution, persistent keys, and handset tests remain future work.
 - The project blueprint is a product/architecture plan, not evidence of a live production deployment.
