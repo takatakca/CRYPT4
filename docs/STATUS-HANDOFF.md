@@ -62,3 +62,24 @@
 - 2026-12-06 10:22 — Taktak: direct competitor CryptCom reviewed against its official site and public EULA; analysis saved in `docs/COMPETITOR-CRYPTCOM.md`. Public MIMT CRYPT4 pages checked live and still describe an invite-only pilot. Security transparency center, bilingual route tests, competitor analysis and handoff update merged via PR #11 as `9d77be0`; CI run `47666796653` passed `npm ci`, `npm test`, and `npm run build` with PostgreSQL service. No live deployment was made. The exact production origin, Coolify service/database, TAKATAK OIDC registration, SMTP config, Matrix homeserver, Android signing/release and device tests remain unverified or owner-dependent.
 
 - 2026-12-06 10:22 — Taktak: cross-repository check of `takatakca/mimtcaapp` confirmed CRYPT4 website PR #112 merged and SHA-verification PR #129 merged; current MIMT app repo main observed as `8c48b248`. Its issue #128 remains open and records Coolify API 401 and stale website manifest; administrator replacement of `COOLIFY_TOKEN` is owner-dependent. Public `mimt.ca/securise/` and `/en/secure/` still present the CRYPT4 invite-only pilot wording. No MIMT or CRYPT4 production deployment was triggered from this session.
+
+
+## 2026-12-07 — Directives globales sites : langues, inscription, aide et Loi 25
+
+Ordre de Matt reçu le 2026-12-07, applicable à CRYPT4 dans le cadre de sa reprise :
+
+- **Langues** : sélecteur toujours visible FR / EN / ES; langue du navigateur comme défaut; préférence mémorisée; traduire les parcours essentiels (navigation, réservation/achat si présents, pop-up, confidentialité), sans traduction exhaustive de tous les contenus.
+- **Pop-up d'inscription** : inscription directe avec rabais nouveau client uniquement si le montant est explicitement trouvé dans les notes canoniques du projet; sinon préparer la mécanique sans montant et signaler l'absence de montant. Ne jamais inventer de valeur. FR/EN/ES selon la langue du navigateur; ne plus réafficher après inscription.
+- **Aide** : bulle discrète en bas à droite, sans recouvrir les actions principales; contrôle mobile obligatoire.
+- **Loi 25** : maintenir les exigences de l'ordre précédent : politique FR/EN, Pierre Lévesque nommé responsable, accès depuis chaque page, consentement préalable réel aux témoins/traceurs, finalités déclarées, droits d'accès/rectification/suppression/retrait opérationnels, formulaires conformes.
+
+### État de preuve au moment de cette note
+
+- Dépôt CRYPT4 branche principale observé à e54cfb766eb86469f752ada74ceecad8d4e65cee; PR #12 ouverte, non fusionnée, état mergeable. Cette PR concerne la limitation d'abus, pas les directives UX ci-dessus.
+- Le README décrit toujours une revue privée et des demandes fictives; Android et communications sont présentés comme prévus.
+- Le handoff existant indique que l'origine Coolify, la base PostgreSQL de production, l'OIDC réel, SMTP et le déploiement ne sont pas vérifiés. Le site MIMT public est une intégration dans un dépôt distinct (takatakca/mimtcaapp); l'ancienne vérification notée dans le handoff indiquait encore un pilote sur invitation et un blocage de déploiement lié à l'accès Coolify.
+- Aucune preuve actuelle n'a été obtenue dans cette passe pour un sélecteur FR/EN/ES, la mémorisation du choix, le pop-up d'inscription, le montant du rabais, l'état inscrit/non-inscrit, la bulle d'aide sur mobile, ni les contrôles Loi 25 en production. **Ne pas déclarer ces éléments livrés ou conformes.**
+- Recherche Drive ciblée « CRYPT4 MIMT secure communications » n'a retourné aucun document canonique. Le journal général « 00 — JOURNAL — État en direct » existe, mais le dossier/notes Drive propres à CRYPT4 restent à localiser avant toute prétention de synchronisation projet.
+- Prochaine séquence : identifier le site et le pipeline publics exacts; vérifier les notes Drive canoniques et le montant de rabais; implémenter les parcours essentiels FR/EN/ES et le pop-up sans valeur inventée; placer la bulle d'aide; auditer/corriger chaque point Loi 25; CI, revue, fusion, déploiement seulement après levée des bloqueurs; contrôle LIVE desktop/mobile avec SHA servi.
+
+— Taktak
