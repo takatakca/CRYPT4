@@ -40,7 +40,7 @@ test("migrations apply once under concurrent start and refuse a newer schema", {
   const { results } = await db.prepare("SELECT version, name FROM crypt4_schema_migrations ORDER BY version").all();
   assert.deepEqual(results, [
     { version: 1, name: "0000_intake.sql" }, { version: 2, name: "0001_workspace.sql" },
-    { version: 3, name: "0002_intake_rate_limit.sql" },
+    { version: 3, name: "0002_commerce.sql" }, { version: 4, name: "0003_intake_rate_limit.sql" },
   ]);
   const column = await db.prepare(
     "SELECT data_type FROM information_schema.columns WHERE table_name = 'workspace_sessions' AND column_name = 'expires_at'"

@@ -14,7 +14,7 @@ CRYPT4_INTAKE_ENABLED=true npm start
 
 Ouvrir http://127.0.0.1:8080. L’API de réception est `POST /v1/public/demo-requests` avec JSON, la même origine et une clé `Idempotency-Key` UUID v4. Les routes `/healthz` et `/readyz` indiquent respectivement l’état du processus et l’accès au schéma.
 
-Le déploiement de revue utilise Worker et D1. L’adaptateur Node désactive par défaut les soumissions et choisit sa base ainsi :
+Le déploiement de production est PostgreSQL sur Coolify uniquement (aucun chemin Worker/D1). L’adaptateur Node désactive par défaut les soumissions et choisit sa base ainsi :
 
 - **Production (Coolify) : PostgreSQL uniquement.** Fournir `DATABASE_URL=postgres://utilisateur:motdepasse@hôte:5432/base` (options : `sslmode=disable|require|verify-full`, `sslrootcert=/chemin/ca.pem`, `pool_max=5`). Les migrations `drizzle/postgres/` s’appliquent au démarrage sous verrou consultatif et sont tracées dans `crypt4_schema_migrations`. Avec `NODE_ENV=production` (valeur du Dockerfile), le service refuse de démarrer sans `DATABASE_URL`. MongoDB n’est pas pris en charge.
 - **Développement et tests : SQLite** (`CRYPT4_DATABASE`, par défaut `data/crypt4.sqlite`), hors production seulement.
@@ -33,7 +33,7 @@ Le centre de transparence bilingue est disponible à `/securise/securite/` et `/
 
 Chaque adresse client peut créer au plus `CRYPT4_INTAKE_RATE_MAX` nouvelles demandes (5 par défaut) par fenêtre de `CRYPT4_INTAKE_RATE_WINDOW_SECONDS` secondes (600 par défaut). Au-delà, l’API répond `429 rate_limited` avec `Retry-After`. Une requête déjà acceptée peut toujours être répétée avec la même clé d’idempotence. Seule une empreinte SHA-256 de l’adresse est conservée (table `intake_attempts`), et elle est purgée dès qu’elle sort de la fenêtre. Si le stockage de la limite est indisponible, la demande est refusée (`503`).
 
-L’adresse vient de `CF-Connecting-IP` pour le Worker. L’adaptateur Node supprime les en-têtes d’adresse fournis par le client et utilise l’adresse TCP, ou, avec `CRYPT4_TRUSTED_PROXY_HOPS=n`, la n-ième entrée de `X-Forwarded-For` en partant de la droite. **Sur Coolify (Traefik devant le service), fixer `CRYPT4_TRUSTED_PROXY_HOPS=1`**, sinon tous les clients partagent la même limite. Sur D1, appliquer la migration `drizzle/0002_intake_rate_limit.sql` avant de déployer ce code.
+L’adresse vient de `CF-Connecting-IP` pour le Worker. L’adaptateur Node supprime les en-têtes d’adresse fournis par le client et utilise l’adresse TCP, ou, avec `CRYPT4_TRUSTED_PROXY_HOPS=n`, la n-ième entrée de `X-Forwarded-For` en partant de la droite. **Sur Coolify (Traefik devant le service), fixer `CRYPT4_TRUSTED_PROXY_HOPS=1`**, sinon tous les clients partagent la même limite. Côté PostgreSQL, la migration `drizzle/postgres/0003_intake_rate_limit.sql` s’applique automatiquement au démarrage.
 
 ## Espace et accès
 
@@ -41,7 +41,7 @@ Les routes `/espace/` et `/en/workspace/` utilisent OIDC avec TAKATAK, PKCE S256
 
 L’identité reconnue par TAKATAK ne suffit pas pour accéder aux organisations. Le rôle doit être accordé localement au couple émetteur et sujet vérifié. L’opérateur CRYPT4 est distinct de l’administrateur d’une organisation. Seul l’opérateur accède aux demandes saisies sur la vitrine et peut les traiter.
 
-L’administration des accès est disponible depuis le conteneur avec `node scripts/access.mjs`, et `DATABASE_URL` (PostgreSQL, production) ou `CRYPT4_DATABASE` (SQLite, développement). Les commandes `organization`, `member`, `operator`, `revoke-member` et `revoke-operator` opèrent sur les autorisations CRYPT4. Sur D1, appliquer les attributions par l’accès administrateur à la base, hors de l’API publique. Éviter toute attribution par courriel ou par nom affiché. Les tests OIDC utilisent un émetteur de test et ne remplacent pas une connexion réelle à TAKATAK.
+L’administration des accès est disponible depuis le conteneur avec `node scripts/access.mjs`, et `DATABASE_URL` (PostgreSQL, production) ou `CRYPT4_DATABASE` (SQLite, développement). Les commandes `organization`, `member`, `operator`, `revoke-member` et `revoke-operator` opèrent sur les autorisations CRYPT4. Appliquer les attributions par l’accès administrateur à la base (PostgreSQL), hors de l’API publique. Éviter toute attribution par courriel ou par nom affiché. Les tests OIDC utilisent un émetteur de test et ne remplacent pas une connexion réelle à TAKATAK.
 
 ## Connexions à l’espace
 

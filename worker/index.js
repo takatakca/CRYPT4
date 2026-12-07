@@ -1,4 +1,5 @@
 import { workspaceRoute } from "./workspace.js";
+import { commerceRoute, negotiateLocale } from "./commerce.js";
 
 const notice = "2026-12-04";
 const maxBody = 4096;
@@ -142,11 +143,11 @@ const copy = {
       ["Gestion des appareils", "L’administration des appareils et le soutien des partenaires sont prévus après le pilote."],
     ],
     form: "Demande de démonstration ou de partenariat",
-    guidance: "Utilisez des renseignements fictifs pendant cette revue. La demande reste dans l’environnement d’essai.",
+    guidance: "Parlez-nous de votre équipe et nous vous recontactons. Voir aussi nos offres et la consultation.",
     company: "Organisation", email: "Courriel", demo: "Démonstration", partner: "Partenariat", type: "Type de demande",
-    consent: "J’autorise l’enregistrement de ces renseignements fictifs pour tester le formulaire.",
-    send: "Enregistrer la demande", busy: "Enregistrement…", success: "Référence de la demande",
-    error: "La demande a échoué. Vous pouvez réessayer.", status: "Vitrine et formulaire disponibles en revue privée",
+    consent: "J’autorise l’enregistrement de ces renseignements pour traiter ma demande, conformément à la politique de confidentialité.",
+    send: "Envoyer la demande", busy: "Envoi…", success: "Référence de la demande",
+    error: "La demande a échoué. Vous pouvez réessayer.", status: "Communications chiffrées et sécurité gérée pour les entreprises",
     service: "Un projet MIMT · GROUPE TAKATAK", pilot: "Pilote Android", access: "Sur invitation", roadmap: "Fonctions prévues",
   },
   en: {
@@ -160,12 +161,30 @@ const copy = {
       ["Device management", "Managed devices and partner support are planned after the pilot."],
     ],
     form: "Demo or partnership request",
-    guidance: "Use fictional information during this review. The request stays in the test environment.",
+    guidance: "Tell us about your team and we'll follow up. See also our plans and the consultation.",
     company: "Organization", email: "Email", demo: "Demo", partner: "Partnership", type: "Request type",
-    consent: "I agree to store this fictional information for the form test.",
-    send: "Save request", busy: "Saving…", success: "Request reference",
-    error: "Your request failed. You can try again.", status: "Website and form available for private review",
+    consent: "I agree to store this information to handle my request, per the privacy policy.",
+    send: "Send request", busy: "Sending…", success: "Request reference",
+    error: "Your request failed. You can try again.", status: "Encrypted communications and managed security for enterprises",
     service: "A MIMT project · GROUPE TAKATAK", pilot: "Android pilot", access: "Invite only", roadmap: "Planned features",
+  },
+  es: {
+    lang: "Français", alt: "/securise/", nav: "Espacio", workspace: "/en/workspace/", action: "Ver los planes",
+    headline: "Comuníquese en privado.", emphasis: "Mantenga el control.",
+    desc: "CRYPT4 es el producto de comunicaciones cifradas y seguridad gestionada de MIMT para equipos, vendido abiertamente y solo para fines lícitos.",
+    label: "Producto de empresa", map: "Capacidades principales",
+    features: [
+      ["Conversaciones privadas", "Mensajería de grupo y archivos cifrados para equipos."],
+      ["Acceso por organización", "Acceso TAKATAK (TAK Auth) con aislamiento por organización."],
+      ["Dispositivos de empresa", "Perfil de trabajo con PIN, borrado remoto por pérdida o robo, cortafuegos."],
+    ],
+    form: "Solicitud de demostración o asociación",
+    guidance: "Cuéntenos sobre su equipo y le responderemos.",
+    company: "Organización", email: "Correo", demo: "Demostración", partner: "Asociación", type: "Tipo de solicitud",
+    consent: "Acepto que se conserve esta información para tramitar mi solicitud, según la política de privacidad.",
+    send: "Enviar la solicitud", busy: "Enviando…", success: "Referencia de la solicitud",
+    error: "No se pudo enviar. Puede reintentar.", status: "Comunicaciones cifradas y seguridad gestionada para empresas",
+    service: "Un proyecto MIMT · GROUPE TAKATAK", pilot: "Empresa", access: "Por organización", roadmap: "Servicios cibernéticos",
   },
 };
 
@@ -196,6 +215,17 @@ output{overflow-wrap:anywhere}.footer{padding:22px 0;border-top:1px solid var(--
 
 function render(locale) {
   const c = copy[locale];
+  const home = { fr: "/securise/", en: "/en/secure/", es: "/es/seguro/" };
+  const securityPath = { fr: "/securise/securite/", en: "/en/secure/security/", es: "/en/secure/security/" };
+  const securityLabel = { fr: "Sécurité", en: "Security", es: "Seguridad" };
+  const offersPath = { fr: "/securise/offres/", en: "/en/secure/plans/", es: "/es/seguro/planes/" };
+  const offersLabel = { fr: "Offres", en: "Plans", es: "Planes" };
+  const consultPath = { fr: "/securise/consultation/", en: "/en/secure/consultation/", es: "/es/seguro/consulta/" };
+  const consultLabel = { fr: "Consultation", en: "Consultation", es: "Consulta" };
+  const privacyPath = { fr: "/securise/confidentialite/", en: "/en/secure/privacy/", es: "/es/seguro/privacidad/" };
+  const privacyLabel = { fr: "Confidentialité", en: "Privacy", es: "Privacidad" };
+  const switcher = ["fr", "en", "es"].map((code) =>
+    `<a class="locale" href="${home[code]}"${code === locale ? ' aria-current="true"' : ""}>${code.toUpperCase()}</a>`).join("");
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -205,7 +235,7 @@ function render(locale) {
 <script type="module" src="/intake.js"></script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="${locale === "fr" ? "/securise/" : "/en/secure/"}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${c.workspace}">${c.nav}</a><a href="${locale === "fr" ? "/securise/securite/" : "/en/secure/security/"}">${locale === "fr" ? "Sécurité" : "Security"}</a><a class="locale" href="${c.alt}" hreflang="${locale === "fr" ? "en" : "fr"}">${c.lang}</a></div></nav></header>
+<header><nav class="wrap"><a class="brand" href="${home[locale]}"><span class="mark" aria-hidden="true">◈</span> MIMT / CRYPT4</a><div><a href="${offersPath[locale]}">${offersLabel[locale]}</a><a href="${consultPath[locale]}">${consultLabel[locale]}</a><a href="${c.workspace}">${c.nav}</a><a href="${securityPath[locale]}">${securityLabel[locale]}</a><a href="${privacyPath[locale]}">${privacyLabel[locale]}</a>${switcher}</div></nav></header>
 <main class="wrap">
 <section class="hero">
 <div><div class="eyebrow">${c.label}</div><h1>${c.headline}<span>${c.emphasis}</span></h1><p>${c.desc}</p><a class="button" href="#demande">${c.action}</a></div>
@@ -326,6 +356,8 @@ async function route(request, env) {
   const method = request.method;
   const workspace = await workspaceRoute(request, env, json, headers);
   if (workspace) return workspace;
+  const commerce = await commerceRoute(request, env, json, headers);
+  if (commerce) return commerce;
   if (["/securise/securite/", "/securise/securite", "/en/secure/security/", "/en/secure/security"].includes(pathname)) {
     if (!["GET", "HEAD"].includes(method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
     return new Response(renderSecurity(pathname.startsWith("/en/") ? "en" : "fr"), {
@@ -340,17 +372,33 @@ async function route(request, env) {
   if (pathname === "/healthz") return json(200, { ok: true, service: "crypt4" });
   if (pathname === "/readyz") {
     if (!env.DB) return json(503, { ok: false });
-    await env.DB.prepare("SELECT w.token_hash, i.status FROM workspace_sessions w CROSS JOIN intake i LIMIT 1").first();
+    // Touch every table the deployed schema must have, so a green /readyz proves
+    // all migrations (including 0002: contact_requests, privacy_requests) applied.
+    // Empty tables are fine — the CROSS JOIN executes and validates they exist;
+    // a missing table throws and the probe reports not-ready (503).
+    try {
+      await env.DB.prepare(
+        "SELECT 1 FROM workspace_sessions w CROSS JOIN intake i " +
+        "CROSS JOIN contact_requests c CROSS JOIN privacy_requests p LIMIT 1"
+      ).first();
+    } catch {
+      return json(503, { ok: false });
+    }
     return json(200, { ok: true });
   }
   if (pathname === "/intake.js") {
     return new Response(browserScript, { headers: { ...headers, "Content-Type": "text/javascript; charset=utf-8" } });
   }
-  const locale = ["/en", "/en/", "/en/secure", "/en/secure/"].includes(pathname) ? "en" : "fr";
-  if (!["/", "/securise", "/securise/", "/en", "/en/", "/en/secure", "/en/secure/"].includes(pathname)) {
+  const enHome = ["/en", "/en/", "/en/secure", "/en/secure/"].includes(pathname);
+  const esHome = ["/es", "/es/", "/es/seguro", "/es/seguro/"].includes(pathname);
+  const frHome = ["/securise", "/securise/"].includes(pathname);
+  if (pathname !== "/" && !enHome && !esHome && !frHome) {
     return json(404, { error: "not_found" });
   }
-  return new Response(render(locale), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+  const locale = pathname === "/" ? negotiateLocale(request) : esHome ? "es" : enHome ? "en" : "fr";
+  return new Response(render(locale), {
+    headers: { ...headers, "Content-Type": "text/html; charset=utf-8", "Set-Cookie": `crypt4_lang=${locale}; Path=/; Max-Age=31536000; SameSite=Lax` },
+  });
 }
 
 export default {
