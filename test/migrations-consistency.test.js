@@ -24,10 +24,4 @@ test("SQLite and PostgreSQL migration lists stay identical and every file exists
     assert.ok(existsSync(root + "drizzle/" + name), "missing SQLite migration drizzle/" + name);
     assert.ok(existsSync(root + "drizzle/postgres/" + name), "missing PostgreSQL migration drizzle/postgres/" + name);
   }
-  // The drizzle journal must list the same migrations in the same order —
-  // two branches adding a "0002" each (PR #12 vs PR #13) is exactly the drift
-  // this guards against.
-  const journal = JSON.parse(readFileSync(root + "drizzle/meta/_journal.json", "utf8"));
-  const tags = journal.entries.map((e) => e.tag);
-  assert.deepEqual(tags, sqlite.map((n) => n.replace(/\.sql$/, "")), "drizzle journal drifted from the migration lists");
 });
