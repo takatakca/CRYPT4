@@ -14,6 +14,6 @@ test("readyz is ready with the full schema and not-ready when a 0002 table is mi
   assert.equal((await app.fetch(new Request(origin + "/readyz"), {})).status, 503);
 
   // Simulate a deployment where migration 0002 did not apply.
-  db.prepare("DROP TABLE contact_requests").run();
+  db.prepare("DROP TABLE contact_requests").bind().run();
   assert.equal((await app.fetch(new Request(origin + "/readyz"), env)).status, 503);
 });
