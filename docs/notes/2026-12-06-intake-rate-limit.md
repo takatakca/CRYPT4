@@ -18,14 +18,14 @@ Le refus venait du contrôle de permissions de la session d'agent : l'appel `PUT
 - Vie privée : seule une empreinte SHA-256 salée de l'adresse est stockée, et elle est purgée quand elle sort de la fenêtre.
 - Refus par défaut : si le stockage de la limite échoue, la réponse est `503`.
 - Adaptateur Node : il supprime `CF-Connecting-IP` et `X-CRYPT4-Client-IP` fournis par le client et fixe lui-même l'adresse (pair TCP, ou `X-Forwarded-For` avec `CRYPT4_TRUSTED_PROXY_HOPS`). **Coolify / Traefik : `CRYPT4_TRUSTED_PROXY_HOPS=1`.**
-- Migration `0002_intake_rate_limit` pour SQLite / D1 (journal drizzle à jour) et PostgreSQL.
+- Migration `0003_intake_rate_limit` pour SQLite (journal drizzle à jour) et PostgreSQL — renumérotée 0003 après la fusion de la PR #13 (0002 = commerce).
 
 ## Vérifié dans la session (PostgreSQL 16 local, Node 22)
 
 - 18 tests sur 19 passent. Le seul échec est le test OIDC, qui exige `jose` : npm est toujours inaccessible dans la session, la CI le couvre.
 - SQLite : 3 acceptées puis `429` ; reprise d'une clé acceptée `200` ; contenu modifié `409` ; autre adresse acceptée ; empreintes au format hexadécimal sans l'adresse en clair ; purge après la fenêtre.
 - PostgreSQL : 8 nouvelles demandes simultanées depuis une adresse donnent au plus 3 acceptées, le reste en `429`, et le nombre de lignes égale le nombre de `202`. 20 demandes simultanées avec la même clé donnent toujours 1 × 202 et 19 × 200.
-- Mise à niveau d'une base PostgreSQL v2 avec des données vers la v3 : données conservées.
+- Mise à niveau d'une base PostgreSQL v3 avec des données vers la v4 : données conservées.
 - Adaptateur HTTP : les en-têtes d'adresse falsifiés sont ignorés, avec 0 et 1 saut de proxy.
 
 ## Ce qui reste bloqué (côté propriétaire, aucun accès dans la session)

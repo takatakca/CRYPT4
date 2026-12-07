@@ -14,7 +14,7 @@ import { connect as tlsConnect } from "node:tls";
 import { createHash, createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const MIGRATIONS = ["0000_intake.sql", "0001_workspace.sql", "0002_intake_rate_limit.sql"];
+const MIGRATIONS = ["0000_intake.sql", "0001_workspace.sql", "0002_commerce.sql", "0003_intake_rate_limit.sql"];
 const MIGRATION_LOCK = 4_052_011_904; // arbitrary constant for pg_advisory_xact_lock
 const INTEGER_TYPES = new Set([20, 21, 23]); // int8, int2, int4
 
