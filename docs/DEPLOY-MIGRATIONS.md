@@ -21,7 +21,7 @@ Ajoute la table `intake_attempts` (empreinte SHA-256 salée de l'adresse client 
 Rien de spécial à faire pour 0002 et 0003 : les migrations `drizzle/postgres/` **s'appliquent automatiquement au démarrage**, sous verrou consultatif PostgreSQL, et sont tracées dans la table `crypt4_schema_migrations`. Au prochain démarrage du service avec le nouveau code, 0002 et 0003 s'appliquent une fois.
 
 Vérification après déploiement :
-1. `GET /readyz` → doit répondre 200 « prêt ». La sonde touche maintenant les quatre tables requises (`workspace_sessions`, `intake`, `contact_requests`, `privacy_requests`) : si la migration 0002 n'est pas appliquée, une table manque et `/readyz` répond 503. Un `/readyz` vert prouve donc que 0002 est en place.
+1. `GET /readyz` → doit répondre 200 « prêt ». La sonde touche les cinq tables requises (`workspace_sessions`, `intake`, `contact_requests`, `privacy_requests`, `intake_attempts`) : si une migration (0002 ou 0003) n'est pas appliquée, sa table manque et `/readyz` répond 503. Un `/readyz` vert prouve donc que 0002 **et** 0003 sont en place.
 2. Dans la base : `SELECT version, name FROM crypt4_schema_migrations ORDER BY version;` → doit lister les versions 1, 2, 3 et 4 (`0002_commerce.sql`, `0003_intake_rate_limit.sql`).
 3. Contrôle d'existence : `SELECT to_regclass('public.contact_requests'), to_regclass('public.privacy_requests'), to_regclass('public.intake_attempts');` → trois tables non nulles.
 
