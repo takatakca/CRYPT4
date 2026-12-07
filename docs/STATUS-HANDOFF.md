@@ -1,6 +1,6 @@
 # CRYPT4 — Status / handoff
 
-**Updated:** 2026-12-06 10:22 (Montréal)  
+**Updated:** 2026-12-06 13:30 (Montréal)  
 **Maintainer note:** Taktak  
 **Repository:** https://github.com/takatakca/CRYPT4  
 **Branch:** main  
@@ -45,13 +45,17 @@
 1. ~~Implement and test a PostgreSQL-backed persistence adapter and migrations~~ — done; PR #10 merged as `f37f435`; CI green.
 2. ~~Add PostgreSQL integration tests~~ — done (`test/postgres.test.js`, CI `postgres:16` service). Optional follow-up: swap the in-repo client for `pg` when dependency installs are available.
 3. Verify the real TAKATAK production OIDC registration and callback configuration without disclosing credentials.
-4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement.
+4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement. **Rate limiting:** implemented in PR #12 (`feature/intake-rate-limit`, CI `47683946331` green 19/19, merge pending — agent-session permission refused it; see `docs/notes/2026-12-06-intake-rate-limit.md`); on Coolify set `CRYPT4_TRUSTED_PROXY_HOPS=1`. No D1 path (decision 2026-12-07 — PostgreSQL/Coolify only); migration renumbered 0003 after PR #13 merged. Retention duration, SMTP acknowledgement, backups/restore remain owner decisions or need Coolify access.
 5. Confirm the actual Coolify service, PostgreSQL endpoint, production hostname, TLS, environment variables, and release/rollback plan.
 6. Deploy only after the blockers above are closed; then verify the exact production commit, `/healthz`, `/readyz`, real TAKATAK sign-in, tenant isolation, and permitted workflows. Keep public intake off until separately approved.
 7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4's bilingual security transparency center was merged in PR #11 as `9d77be0` after CI run `47666796653` passed.
 8. Public MIMT `/securise/` and `/en/secure/` pages were checked live on 2026-12-06 and still describe CRYPT4 as an invite-only pilot with features in development. Do not remove those disclosures until the production stack and customer workflows are actually live; page ownership is in a separate MIMT site repository/pipeline.
 
 ## Audit trail
+
+- 2026-12-07 (suite 6) — Taktak: PR #12 merge commit `f2f26c3` created via the GitHub web conflict editor (5 files resolved exactly as specified; tree identical to the resolved branch head; parents `1cc3b49f` + `aa56a68c`). PR #12 mergeable=clean, CI verify green on the merge commit, still open/not merged at this writing. Discount decided 2026-12-07: none (Matt — no discount, no promo code; signup stays without a discount offer). Re-applied the 3 doc updates held back for the merge (loi25 note incl. discount, DEPLOY-MIGRATIONS 0003 + D1 abandoned, consistency-test journal guard). D1 mentions removed from the PR #13 description (done); PR #12 description cleanup follows. No deployment performed.
+
+- 2026-12-07 (suite 5) — Taktak: PR #13 MERGED as `aa56a68c` (merge order decided 2026-12-07: #13 first, clean + carries Matt's prices; #12 after rebase). PR #12 conflict resolved in a dedicated pass, NOT merged: intake migration renumbered 0002 → 0003 (`drizzle/0003_intake_rate_limit.sql` + postgres variant, journal idx 3, lists in `scripts/sqlite.mjs`/`scripts/postgres.mjs`, postgres migration-table assertion now versions 1–4); the 5 content conflicts (serve/sqlite/postgres env + migration lists, postgres test, handoff) resolved by union. D1 path ABANDONED (permanent rule: PostgreSQL/Coolify only) — D1 mentions removed from PR #12/#13 descriptions, README, notes and `docs/DEPLOY-MIGRATIONS.md` (optional-D1 section removed); code-level "D1 binding" interface wording in `scripts/postgres.mjs`/`test/postgres-unit.test.js` left as-is (binding shape, not a deployment path). Production SMTP DECIDED: agency Gmail SMTP (`smtp.gmail.com`, port 587), values to be set by Taktak directly in Coolify at deployment (no values requested by email). Discount decided 2026-12-07: none (Matt — no discount, no promo code; signup stays without a discount offer). Deployment (Coolify service + PostgreSQL, TAK Auth prod, domain, SMTP env, payments, live verification) is the next step. No deployment performed in this pass.
 
 - 2026-12-07 (suite 4) — Taktak: made migration 0002 verifiable at deploy time — `/readyz` now CROSS JOINs all four required tables (`workspace_sessions`, `intake`, `contact_requests`, `privacy_requests`) and returns 503 if any is missing, so a green `/readyz` proves 0002 applied; wrapped in try/catch as a proper readiness probe. Added `test/readyz.test.js` (ready with full schema; 503 with no DB; 503 when a 0002 table is dropped). Confirmed via `gh`: no D1/wrangler config in repo (PostgreSQL/Coolify is the path; 0002 auto-applies at startup, CI postgres test green). Merge prep for Matt (NOT merged, awaiting his order): PR #13 mergeable=clean against main; PR #12 (intake rate-limit) mergeable=dirty — conflicts with main and needs resolution/rebase before it can merge. Local non-jose tests 11/11; CI authoritative. SMTP prod config, new-customer discount, and #12/#13 merge order remain Matt's decisions. No deployment performed.
 
@@ -74,6 +78,7 @@
 
 - 2026-12-06 10:22 — Taktak: cross-repository check of `takatakca/mimtcaapp` confirmed CRYPT4 website PR #112 merged and SHA-verification PR #129 merged; current MIMT app repo main observed as `8c48b248`. Its issue #128 remains open and records Coolify API 401 and stale website manifest; administrator replacement of `COOLIFY_TOKEN` is owner-dependent. Public `mimt.ca/securise/` and `/en/secure/` still present the CRYPT4 invite-only pilot wording. No MIMT or CRYPT4 production deployment was triggered from this session.
 
+- 2026-12-06 13:30 — Taktak: finalization resume. Root cause of the 2026-12-05 PR #10 merge refusal: the agent session's own permission control, not GitHub (main unprotected, no rulesets/required checks, PR `clean`, CI green). PR #10 since merged by `takatakca` (`f37f435`). Implemented intake abuse limiting (distinct new keys per hashed client address, 429 + Retry-After, idempotent retries unaffected, fail-closed) with migrations for SQLite/D1/PostgreSQL and Node adapter anti-spoofing of client address headers; tests pass locally on PostgreSQL 16 (OIDC test needs `jose`, CI only). Live check: `mimt.ca/securise/` 200, still pilot wording. No Coolify access in session; production deployment, OIDC registration and DNS remain owner-dependent. No deployment, external message or purchase.
 
 ## 2026-12-07 — Directives globales sites : langues, inscription, aide et Loi 25
 

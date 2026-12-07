@@ -75,3 +75,31 @@ test("intake rejects disabled, cross-origin, invalid consent, and oversized requ
     db.close();
   }
 });
+
+test("intake limits new submissions per client address without breaking idempotent retries", async () => {
+  const db = openDatabase(":memory:");
+  const fromAddress = (address, key, body = payload) => app.fetch(new Request(route, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", "idempotency-key": key, "x-crypt4-client-ip": address },
+    body: JSON.stringify(body),
+  }), { DB: db, INTAKE_ENABLED: "true", INTAKE_RATE_MAX: "3", INTAKE_RATE_WINDOW_SECONDS: "60" });
+  try {
+    const keys = Array.from({ length: 4 }, () => crypto.randomUUID());
+    for (const key of keys.slice(0, 3)) assert.equal((await fromAddress("198.51.100.7", key)).status, 202);
+    const limited = await fromAddress("198.51.100.7", keys[3]);
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get("retry-after"), "60");
+    assert.deepEqual(await limited.json(), { error: "rate_limited" });
+    assert.equal((await fromAddress("198.51.100.7", keys[0])).status, 200);
+    assert.equal((await fromAddress("198.51.100.7", keys[0], { ...payload, kind: "partner" })).status, 409);
+    assert.equal((await fromAddress("203.0.113.9", keys[3])).status, 202);
+    assert.equal((await db.prepare("SELECT count(*) AS total FROM intake").first()).total, 4);
+    const stored = db.prepare("SELECT client_hash FROM intake_attempts").bind().all().results;
+    assert.ok(stored.every((row) => /^[0-9a-f]{64}$/.test(row.client_hash) && !row.client_hash.includes("198.51")));
+    db.prepare("UPDATE intake_attempts SET created_at = created_at - 61000").bind().run();
+    assert.equal((await fromAddress("198.51.100.7", crypto.randomUUID())).status, 202);
+    assert.equal(db.prepare("SELECT count(*) AS total FROM intake_attempts").bind().first().total, 1);
+  } finally {
+    db.close();
+  }
+});

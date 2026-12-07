@@ -38,7 +38,10 @@ test("migrations apply once under concurrent start and refuse a newer schema", {
   t.after(() => Promise.all(openings.map((db) => db.close())));
   const db = openings[0];
   const { results } = await db.prepare("SELECT version, name FROM crypt4_schema_migrations ORDER BY version").all();
-  assert.deepEqual(results, [{ version: 1, name: "0000_intake.sql" }, { version: 2, name: "0001_workspace.sql" }, { version: 3, name: "0002_commerce.sql" }]);
+  assert.deepEqual(results, [
+    { version: 1, name: "0000_intake.sql" }, { version: 2, name: "0001_workspace.sql" },
+    { version: 3, name: "0002_commerce.sql" }, { version: 4, name: "0003_intake_rate_limit.sql" },
+  ]);
   const column = await db.prepare(
     "SELECT data_type FROM information_schema.columns WHERE table_name = 'workspace_sessions' AND column_name = 'expires_at'"
   ).first();
@@ -121,4 +124,24 @@ test("session summary, expiry and revocation behave identically on PostgreSQL", 
   assert.ok(logout.status >= 300 && logout.status < 400);
   assert.equal(await db.prepare("SELECT 1 AS present FROM workspace_sessions WHERE token_hash = ?").bind(hashes[0]).first(), null);
   assert.equal((await call("/v1/session/summary")).status, 401);
+});
+
+test("intake rate limit counts distinct keys per client on PostgreSQL, including under concurrency", { skip }, async (t) => {
+  const db = await fresh(t);
+  const payload = {
+    kind: "partner", organization: "Exemple Inc.", email: "demo@example.test",
+    locale: "en", accepted: true, notice: "2026-12-04",
+  };
+  const send = (key, address = "198.51.100.20") => app.fetch(new Request(origin + "/v1/public/demo-requests", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", "idempotency-key": key, "x-crypt4-client-ip": address },
+    body: JSON.stringify(payload),
+  }), { DB: db, INTAKE_ENABLED: "true", INTAKE_RATE_MAX: "3", INTAKE_RATE_WINDOW_SECONDS: "60" });
+  const keys = Array.from({ length: 8 }, () => randomUUID());
+  const statuses = (await Promise.all(keys.map((key) => send(key)))).map((r) => r.status);
+  assert.ok(statuses.filter((s) => s === 202).length <= 3);
+  assert.equal(statuses.filter((s) => s === 202).length + statuses.filter((s) => s === 429).length, 8);
+  const accepted = (await db.prepare("SELECT COUNT(*) AS n FROM intake").first()).n;
+  assert.equal(accepted, statuses.filter((s) => s === 202).length);
+  assert.equal((await send(randomUUID(), "203.0.113.50")).status, 202);
 });

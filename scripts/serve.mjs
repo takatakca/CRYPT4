@@ -36,6 +36,8 @@ const env = {
   TAKATAK_ISSUER: process.env.TAKATAK_ISSUER,
   TAKATAK_CLIENT_ID: process.env.TAKATAK_CLIENT_ID,
   TAKATAK_CLIENT_SECRET: process.env.TAKATAK_CLIENT_SECRET,
+  INTAKE_RATE_MAX: process.env.CRYPT4_INTAKE_RATE_MAX,
+  INTAKE_RATE_WINDOW_SECONDS: process.env.CRYPT4_INTAKE_RATE_WINDOW_SECONDS,
   // SMTP-only acknowledgement. Delivery stays disabled unless CRYPT4_SMTP_ENABLED
   // is "true" with a full SMTP config; otherwise deliver() is a no-op dry run.
   CRYPT4_SMTP_ENABLED: process.env.CRYPT4_SMTP_ENABLED,
@@ -52,7 +54,9 @@ env.acknowledge = async (category, to, reference, locale) => {
   const message = buildAcknowledgement(category, to, reference, locale);
   await deliver(message, env);
 };
-const server = createAppServer(app, env, origin);
+const hops = Number(process.env.CRYPT4_TRUSTED_PROXY_HOPS ?? 0);
+const trustedProxyHops = Number.isInteger(hops) && hops >= 0 && hops <= 5 ? hops : 0;
+const server = createAppServer(app, env, origin, { trustedProxyHops });
 server.listen(Number(process.env.PORT ?? 8080), process.env.HOST ?? "127.0.0.1");
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => server.close(() => database.close()));
