@@ -264,10 +264,18 @@ function termsBody(locale) {
   return blocks[locale];
 }
 
+// Owner-set plan prices (Matt, 2026-12-07): 3-month plan $1,000/month;
+// 6-month plan $5,000 total. Env vars override these defaults per locale;
+// there is no "on request" fallback anymore — the prices are set.
+const DEFAULT_PRICES = {
+  fr: { m3: "1 000 $ par mois", m6: "5 000 $ pour 6 mois" },
+  en: { m3: "$1,000 per month", m6: "$5,000 for 6 months" },
+  es: { m3: "1 000 $ al mes", m6: "5 000 $ por 6 meses" },
+};
+
 function offersBody(locale, env) {
-  const price = (v) => (v ? escape(v) : { fr: "Sur demande", en: "On request", es: "A pedido" }[locale]);
-  const p3 = price(env?.CRYPT4_PLAN_3M_PRICE);
-  const p6 = price(env?.CRYPT4_PLAN_6M_PRICE);
+  const p3 = escape(env?.CRYPT4_PLAN_3M_PRICE || DEFAULT_PRICES[locale].m3);
+  const p6 = escape(env?.CRYPT4_PLAN_6M_PRICE || DEFAULT_PRICES[locale].m6);
   const t = {
     fr: {
       h: "Offres entreprise", lead: "Communications chiffrées et sécurité gérée pour les équipes, vendues ouvertement, à des fins légitimes seulement.",

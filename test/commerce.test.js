@@ -55,6 +55,30 @@ test("legal and commercial pages render in all three locales with Pierre Lévesq
   }
 });
 
+test("offers page shows the owner-set plan prices in all locales, env overrides", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const env = { DB: db, INTAKE_ENABLED: "true" };
+    // Owner-set prices (Matt, 2026-12-07): 3 months $1,000/month; 6 months $5,000 total.
+    const fr = await (await run(env, "/securise/offres/")).text();
+    assert.match(fr, /1 000 \$ par mois/);
+    assert.match(fr, /5 000 \$ pour 6 mois/);
+    const en = await (await run(env, "/en/secure/plans/")).text();
+    assert.match(en, /\$1,000 per month/);
+    assert.match(en, /\$5,000 for 6 months/);
+    const es = await (await run(env, "/es/seguro/planes/")).text();
+    assert.match(es, /1 000 \$ al mes/);
+    assert.match(es, /5 000 \$ por 6 meses/);
+    // Env vars still override the defaults.
+    const custom = await (await run({ ...env, CRYPT4_PLAN_3M_PRICE: "750 $", CRYPT4_PLAN_6M_PRICE: "4 000 $" }, "/securise/offres/")).text();
+    assert.match(custom, /750 \$/);
+    assert.match(custom, /4 000 \$/);
+    assert.doesNotMatch(custom, /1 000 \$ par mois/);
+  } finally {
+    db.close();
+  }
+});
+
 test("contact endpoint stores, is idempotent, and enforces origin/consent", async () => {
   const db = openDatabase(":memory:");
   try {
