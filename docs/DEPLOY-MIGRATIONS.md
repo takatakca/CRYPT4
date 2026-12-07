@@ -17,7 +17,7 @@ Ajoute les tables `contact_requests` et `privacy_requests` (demandes démo/consu
 Rien de spécial à faire pour 0002 : les migrations `drizzle/postgres/` **s'appliquent automatiquement au démarrage**, sous verrou consultatif PostgreSQL, et sont tracées dans la table `crypt4_schema_migrations`. Au prochain démarrage du service avec le nouveau code, 0002 s'applique une fois.
 
 Vérification après déploiement :
-1. `GET /readyz` → doit répondre « prêt » (vérifie l'accès au schéma, intake + sessions).
+1. `GET /readyz` → doit répondre 200 « prêt ». La sonde touche maintenant les quatre tables requises (`workspace_sessions`, `intake`, `contact_requests`, `privacy_requests`) : si la migration 0002 n'est pas appliquée, une table manque et `/readyz` répond 503. Un `/readyz` vert prouve donc que 0002 est en place.
 2. Dans la base : `SELECT version, name FROM crypt4_schema_migrations ORDER BY version;` → doit lister les versions 1, 2 et 3 (`0002_commerce.sql`).
 3. Contrôle d'existence : `SELECT to_regclass('public.contact_requests'), to_regclass('public.privacy_requests');` → deux tables non nulles.
 
