@@ -18,6 +18,10 @@ const words = {
     organization: "Organisation", email: "Courriel", state: "Statut", kind: "Type",
     received: "Reçue", in_review: "En traitement", closed: "Terminée", demo: "Démo", partner: "Partenariat",
     review: "Traiter", close: "Clore", org_admin: "Administration", member: "Membre",
+    contactReq: "Demandes commerciales", privacyReq: "Demandes Loi 25 (vie privée)",
+    name: "Nom", phone: "Téléphone", right: "Droit", consultation: "Consultation", newsletter: "Infolettre",
+    access: "Accès", rectification: "Rectification", deletion: "Suppression",
+    noContact: "Aucune demande commerciale.", noPrivacy: "Aucune demande relative à la vie privée.",
   },
   en: {
     sessions: "Workspace connections", active: "Active sessions", revokeOthers: "Sign out other sessions", sessionNote: "Your current connection stays active. This does not sign out Android messaging or your TAKATAK account.", revoked: "Other sessions in this workspace have been signed out.", title: "CRYPT4 workspace", home: "CRYPT4 home", alt: "Français", signIn: "Continue with TAKATAK",
@@ -28,6 +32,10 @@ const words = {
     organization: "Organization", email: "Email", state: "Status", kind: "Type",
     received: "Received", in_review: "In review", closed: "Closed", demo: "Demo", partner: "Partnership",
     review: "Review", close: "Close", org_admin: "Administrator", member: "Member",
+    contactReq: "Commercial requests", privacyReq: "Law 25 (privacy) requests",
+    name: "Name", phone: "Phone", right: "Right", consultation: "Consultation", newsletter: "Newsletter",
+    access: "Access", rectification: "Rectification", deletion: "Deletion",
+    noContact: "No commercial requests.", noPrivacy: "No privacy requests.",
   },
 };
 
@@ -61,7 +69,28 @@ async function inbox(env, user) {
   return result.results;
 }
 
-function render(locale, config, data, submitted, failed, sessions, revoked) {
+// Operator-gated views of the commercial and Law 25 request tables. The
+// EXISTS clause means a row is returned only when the signed-in subject is an
+// active operator, the same guard the intake inbox uses.
+async function contactInbox(env, user) {
+  const result = await env.DB.prepare(
+    "SELECT c.id, c.name, c.email, c.phone, c.kind, c.status FROM contact_requests c WHERE " +
+    "EXISTS (SELECT 1 FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL) " +
+    "ORDER BY CASE c.status WHEN 'received' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END, c.created_at DESC LIMIT 50"
+  ).bind(user.issuer, user.subject).all();
+  return result.results;
+}
+
+async function privacyInbox(env, user) {
+  const result = await env.DB.prepare(
+    "SELECT p.id, p.email, p.request_right, p.status FROM privacy_requests p WHERE " +
+    "EXISTS (SELECT 1 FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL) " +
+    "ORDER BY CASE p.status WHEN 'received' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END, p.created_at DESC LIMIT 50"
+  ).bind(user.issuer, user.subject).all();
+  return result.results;
+}
+
+function render(locale, config, data, submitted, failed, sessions, revoked, contactReqs, privacyReqs) {
   const c = words[locale];
   const paths = localLinks(locale);
   const title = escape(c.title);
@@ -84,7 +113,23 @@ function render(locale, config, data, submitted, failed, sessions, revoked) {
     ? `<div class="table"><table><thead><tr><th>${c.organization}</th><th>${c.email}</th><th>${c.kind}</th><th>${c.state}</th><th>${c.action}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<p>${c.intakeEmpty}</p>`;
   const operations = submitted ? `<section><h2>${c.intake}</h2>${table}</section>` : "";
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex,nofollow"><title>${title}</title><style>${css}</style></head><body>${header}<main><h1>${title}</h1>${failed && !data ? `<p role="alert">${c.failed}</p>` : ""}${access}${operations}</main></body></html>`;
+  const contactRows = contactReqs?.map((item) => {
+    const next = { received: "in_review", in_review: "closed" }[item.status];
+    const update = next ? `<form method="post" action="/v1/operator/contact/${escape(item.id)}/${next}?lang=${locale}"><button>${next === "closed" ? c.close : c.review}</button></form>` : "";
+    return `<tr><td>${escape(item.name)}</td><td>${escape(item.email)}</td><td>${escape(item.phone)}</td><td>${escape(c[item.kind] ?? item.kind)}</td><td>${escape(c[item.status])}</td><td>${update}</td></tr>`;
+  }).join("");
+  const contactOps = contactReqs ? `<section><h2>${c.contactReq}</h2>${contactRows
+    ? `<div class="table"><table><thead><tr><th>${c.name}</th><th>${c.email}</th><th>${c.phone}</th><th>${c.kind}</th><th>${c.state}</th><th>${c.action}</th></tr></thead><tbody>${contactRows}</tbody></table></div>`
+    : `<p>${c.noContact}</p>`}</section>` : "";
+  const privacyRows = privacyReqs?.map((item) => {
+    const next = { received: "in_review", in_review: "closed" }[item.status];
+    const update = next ? `<form method="post" action="/v1/operator/privacy/${escape(item.id)}/${next}?lang=${locale}"><button>${next === "closed" ? c.close : c.review}</button></form>` : "";
+    return `<tr><td>${escape(item.email)}</td><td>${escape(c[item.request_right] ?? item.request_right)}</td><td>${escape(c[item.status])}</td><td>${update}</td></tr>`;
+  }).join("");
+  const privacyOps = privacyReqs ? `<section><h2>${c.privacyReq}</h2>${privacyRows
+    ? `<div class="table"><table><thead><tr><th>${c.email}</th><th>${c.right}</th><th>${c.state}</th><th>${c.action}</th></tr></thead><tbody>${privacyRows}</tbody></table></div>`
+    : `<p>${c.noPrivacy}</p>`}</section>` : "";
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex,nofollow"><title>${title}</title><style>${css}</style></head><body>${header}<main><h1>${title}</h1>${failed && !data ? `<p role="alert">${c.failed}</p>` : ""}${access}${operations}${contactOps}${privacyOps}</main></body></html>`;
 }
 
 export async function workspaceRoute(request, env, json, headers) {
@@ -104,8 +149,10 @@ export async function workspaceRoute(request, env, json, headers) {
     const user = await getSession(request, env, config);
     const data = user ? await accountData(env, user) : null;
     const submitted = data?.operator ? await inbox(env, user) : null;
+    const contactReqs = data?.operator ? await contactInbox(env, user) : null;
+    const privacyReqs = data?.operator ? await privacyInbox(env, user) : null;
     const failed = url.searchParams.has(english ? "signin" : "connexion");
-    return new Response(render(locale, config, data, submitted, failed, user ? await sessionSummary(env, user) : null, url.searchParams.get("sessions") === "revoked"), {
+    return new Response(render(locale, config, data, submitted, failed, user ? await sessionSummary(env, user) : null, url.searchParams.get("sessions") === "revoked", contactReqs, privacyReqs), {
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
     });
   }
@@ -133,12 +180,14 @@ export async function workspaceRoute(request, env, json, headers) {
     await revokeOtherSessions(env, user);
     return new Response(null, { status: 303, headers: { ...headers, Location: localLinks(locale).self + "?sessions=revoked" } });
   }
-  const match = path.match(/^\/v1\/operator\/intake\/([a-f\d-]{36})\/(in_review|closed)$/);
+  const match = path.match(/^\/v1\/operator\/(intake|contact|privacy)\/([a-f\d-]{36})\/(in_review|closed)$/);
   if (!match) return json(404, { error: "not_found" });
-  const [, id, next] = match;
+  const [, area, id, next] = match;
+  // Table name comes from this fixed whitelist, never from user input.
+  const table = { intake: "intake", contact: "contact_requests", privacy: "privacy_requests" }[area];
   const former = next === "in_review" ? "received" : "in_review";
   const result = await env.DB.prepare(
-    "UPDATE intake SET status = ? WHERE id = ? AND status = ? AND " +
+    "UPDATE " + table + " SET status = ? WHERE id = ? AND status = ? AND " +
     "EXISTS (SELECT 1 FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL) RETURNING id"
   ).bind(next, id, former, user.issuer, user.subject).first();
   if (!result) return json(404, { error: "request_unavailable" });

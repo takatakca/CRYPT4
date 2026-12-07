@@ -30,7 +30,7 @@ CRYPT4 est développé comme produit **légitime** de sécurité et de vie priv�
 
 1. **Valeurs commerciales** : rabais nouveau client (`CRYPT4_NEW_CUSTOMER_DISCOUNT`) et prix des forfaits 3/6 mois (`CRYPT4_PLAN_3M_PRICE`, `CRYPT4_PLAN_6M_PRICE`) à fournir par l'admin; sans eux, la pop-up reste masquée et les prix affichent « Sur demande ».
 2. **Config SMTP de production** : hôte/port/expéditeur/identifiants + `CRYPT4_SMTP_ENABLED=true` à fournir au moment d'activer les accusés (geste d'approbation par item).
-3. **Console opérateur** : les demandes `contact_requests`/`privacy_requests` sont stockées et accusées; leur affichage dans `/espace/` (comme l'intake) reste à ajouter (prochaine passe) — en attendant, elles se traitent via la table et la boîte `confidentialite@mimt.ca`.
+3. **Console opérateur** : FAIT — les demandes `contact_requests` et `privacy_requests` s'affichent maintenant dans `/espace/` (sections « Demandes commerciales » et « Demandes Loi 25 »), réservées aux opérateurs, avec l'avancement de statut reçu → en traitement → terminée via `POST /v1/operator/contact/:id/:next` et `/v1/operator/privacy/:id/:next` (même garde opérateur et même origine que l'intake). Test d'intégration `test/operator-console.test.js`.
 4. **D1 (déploiement Worker)** : la migration 0002 s'applique automatiquement côté Node/PostgreSQL; côté D1, l'appliquer hors bande avant mise en ligne.
 5. **Couche appareil / messagerie E2EE / OS** : non codée dans ce dépôt web/API; reste documentée et marquée « pas encore disponible » (centre de transparence). Déploiement, domaine, TAK Auth de production, paiements et vérification en direct : pris en charge par Taktak.
 
