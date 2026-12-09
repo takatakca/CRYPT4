@@ -101,3 +101,8 @@ Ordre de Matt reçu le 2026-12-07, applicable à CRYPT4 dans le cadre de sa repr
 - Prochaine séquence : identifier le site et le pipeline publics exacts; vérifier les notes Drive canoniques et le montant de rabais; implémenter les parcours essentiels FR/EN/ES et le pop-up sans valeur inventée; placer la bulle d'aide; auditer/corriger chaque point Loi 25; CI, revue, fusion, déploiement seulement après levée des bloqueurs; contrôle LIVE desktop/mobile avec SHA servi.
 
 — Taktak
+
+
+## Audit public/Loi 25 — 2026-12-09
+
+Voir docs/notes/2026-12-09-audit-site-public.md pour les preuves et écarts détaillés. Notes Drive CRYPT4 retrouvées (notes des 7, 8 et 9 décembre). Main vérifiée 8a9f34fb; PR #15 (rétention) et #16 (docs/concurrent) toujours ouvertes. MIMT main 97ca3899 est publié sur mimt.ca/app.mimt.ca/api.mimt.ca (workflow Verify run 48324679047, PASS 3/3), mais le composant public CRYPT4 conserve honnêtement le libellé pilote. Audit source MIMT : FR/EN seulement; pas de sélecteur ES/persistance/détection navigateur; promo générique MIMT non exclue de la page CRYPT4 malgré rabais CRYPT4 = aucun; politique nomme « président de GROUPE TAKATAK » au lieu de Pierre Lévesque; Consent Mode démarre denied mais charge tout de même les scripts Google avant choix; assistant flottant bottom-right, remonté à 84px au-dessus de CTA mobile par CSS (pas de QA appareil). Aucun code MIMT modifié ni déploiement déclenché dans cette passe. Bloqueurs : rétention CRYPT4_RETENTION_DAYS et fusion PR #15 à Matt; Coolify/OIDC/PostgreSQL/SMTP production non vérifiés; client Android/E2EE/calls pas production. Concurrent Threema Work, détails et sources dans la note d'audit. — Taktak
