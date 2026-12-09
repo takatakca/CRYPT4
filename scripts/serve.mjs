@@ -38,6 +38,8 @@ const env = {
   TAKATAK_CLIENT_SECRET: process.env.TAKATAK_CLIENT_SECRET,
   INTAKE_RATE_MAX: process.env.CRYPT4_INTAKE_RATE_MAX,
   INTAKE_RATE_WINDOW_SECONDS: process.env.CRYPT4_INTAKE_RATE_WINDOW_SECONDS,
+  // Law 25 retention window (owner-set). Unset => retention purge disabled.
+  CRYPT4_RETENTION_DAYS: process.env.CRYPT4_RETENTION_DAYS,
   // SMTP-only acknowledgement. Delivery stays disabled unless CRYPT4_SMTP_ENABLED
   // is "true" with a full SMTP config; otherwise deliver() is a no-op dry run.
   CRYPT4_SMTP_ENABLED: process.env.CRYPT4_SMTP_ENABLED,

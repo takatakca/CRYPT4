@@ -29,6 +29,12 @@
 
 9. **MIMT.CA public-site integration is a separate repository:** `takatakca/mimtcaapp` PR #112 (CRYPT4 bilingual product page) is merged; PR #129 (live SHA verification) is merged; its current main observed in this audit is `8c48b24810694dbd8ef0e2e9e210f3c39fc18e1b`. The live public page still describes CRYPT4 as an invite-only pilot. Owner-side deployment is blocked by open `mimtcaapp` issue #128, which records Coolify API HTTP 401 and a stale website manifest. The issue requests an administrator to replace the `COOLIFY_TOKEN` secret with an authorized token and verify deployment. Do not request or store the token in chat. Do not claim MIMT site integration is LIVE until exact production SHAs are verified.
 
+## Audit addendum — 2026-12-09 (Taktak)
+
+Law 25 retention/destruction for durable PII tables implemented (handoff §4 privacy/retention). `worker/retention.js` + operator endpoint `POST /v1/operator/retention/run` destroy rows in `intake`, `contact_requests`, `privacy_requests` older than `CRYPT4_RETENTION_DAYS`. Duration is the owner's decision: unset/invalid => purge DISABLED (no deletion), so no policy is invented. Age-based, so it also removes unactioned requests older than the window — set a window long enough for handling. Tests: `test/retention.test.js` (unit, local 3/3) + `test/retention-endpoint.test.js` (CI: purges when configured, no-op otherwise, non-operator 404). `scripts/serve.mjs` passes the env var through. On branch `feature/loi25-retention` (PR opened; not merged — awaiting Matt). Recurring unattended purge needs Coolify access to schedule an operator-authenticated call. No deployment performed. Earlier this session: PR #14 (readyz covers 0003) was merged per Matt's order; main at that point `8a9f34fb`, CI green.
+
+Blocked by missing access (stated precisely): Coolify (no PostgreSQL service/host/TLS/backups), dependency-install network (cannot swap the minimal PG client for `pg`), real TAKATAK production OIDC credentials. Matt decisions pending: new-customer discount (note says discount=none, to confirm), production SMTP config, retention window value.
+
 ## Permanent operating constraints
 
 - No purchases or subscriptions.
