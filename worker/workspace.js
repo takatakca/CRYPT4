@@ -1,4 +1,5 @@
 import { configFor, finishLogin, getSession, logout, startLogin, sessionSummary, revokeOtherSessions } from "./identity.js";
+import { purgeExpired } from "./retention.js";
 
 const css = `
 :root{color-scheme:dark;font:16px/1.6 system-ui;background:#06111f;color:#eaf4ff}
@@ -179,6 +180,17 @@ export async function workspaceRoute(request, env, json, headers) {
   if (path === "/v1/session/revoke-others") {
     await revokeOtherSessions(env, user);
     return new Response(null, { status: 303, headers: { ...headers, Location: localLinks(locale).self + "?sessions=revoked" } });
+  }
+  if (path === "/v1/operator/retention/run") {
+    // Operator-gated Law 25 retention purge. Duration is owner-set via
+    // CRYPT4_RETENTION_DAYS; when unset, purgeExpired reports configured:false
+    // and deletes nothing. Non-operators get 404 (same opacity as other ops routes).
+    const operator = await env.DB.prepare(
+      "SELECT 1 AS ok FROM operators WHERE issuer = ? AND subject = ? AND revoked_at IS NULL"
+    ).bind(user.issuer, user.subject).first();
+    if (!operator) return json(404, { error: "not_found" });
+    const outcome = await purgeExpired(env);
+    return json(200, outcome);
   }
   const match = path.match(/^\/v1\/operator\/(intake|contact|privacy)\/([a-f\d-]{36})\/(in_review|closed)$/);
   if (!match) return json(404, { error: "not_found" });
