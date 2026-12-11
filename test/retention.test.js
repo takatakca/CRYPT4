@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { retentionDays, purgeExpired } from "../worker/retention.js";
+import { retentionDays, purgeExpired, opsRetentionAuth } from "../worker/retention.js";
 import { openDatabase } from "../scripts/sqlite.mjs";
 
 const DAY = 86400000;
@@ -47,6 +47,15 @@ test("purge deletes only rows older than the window across durable tables", asyn
   } finally {
     db.close();
   }
+});
+
+test("opsRetentionAuth: off without token, ok on exact Bearer match, denied otherwise", () => {
+  assert.equal(opsRetentionAuth({}, "Bearer secret"), "off");
+  assert.equal(opsRetentionAuth({ CRYPT4_OPS_TOKEN: "secret" }, "Bearer secret"), "ok");
+  assert.equal(opsRetentionAuth({ CRYPT4_OPS_TOKEN: "secret" }, "Bearer wrong"), "denied");
+  assert.equal(opsRetentionAuth({ CRYPT4_OPS_TOKEN: "secret" }, "Bearer secretX"), "denied");
+  assert.equal(opsRetentionAuth({ CRYPT4_OPS_TOKEN: "secret" }, "secret"), "denied");
+  assert.equal(opsRetentionAuth({ CRYPT4_OPS_TOKEN: "secret" }, null), "denied");
 });
 
 test("purge is a no-op when the window is not configured", async () => {

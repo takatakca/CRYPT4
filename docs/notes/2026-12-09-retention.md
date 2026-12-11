@@ -14,7 +14,10 @@ La politique de confidentialité promet que les renseignements sont « détruits
 
 ## À noter / décisions de Matt
 - Fixer `CRYPT4_RETENTION_DAYS` (ex. 365) pour activer la destruction. ATTENTION : la purge est basée sur l'âge et supprime aussi les demandes non traitées plus vieilles que la fenêtre — choisir une fenêtre assez longue pour le traitement.
-- Déclenchement : l'endpoint est manuel/opérateur. Pour une purge récurrente non surveillée, prévoir côté Coolify un appel planifié authentifié comme opérateur (ou un futur jeton de service) — à cadrer après l'accès Coolify.
+- Déclenchement : deux voies.
+  1. Manuel/opérateur : `POST /v1/operator/retention/run` (session opérateur).
+  2. Automatisé (cron) : `POST /v1/ops/retention` avec en-tête `Authorization: Bearer <CRYPT4_OPS_TOKEN>`. Désactivé (404) tant que `CRYPT4_OPS_TOKEN` n'est pas fixé; jeton comparé en temps constant; mauvais/absent → 401. `purgeExpired` ne supprime rien tant que `CRYPT4_RETENTION_DAYS` n'est pas fixé.
+  Exemple de cron Coolify (quotidien) : `curl -fsS -X POST https://<hôte>/v1/ops/retention -H "Authorization: Bearer $CRYPT4_OPS_TOKEN"`. Ne jamais committer le jeton.
 
 ## Reste (bloqué par accès/décision, inchangé)
 - Service PostgreSQL Coolify + endpoint + hôte/TLS/sauvegardes : accès Coolify manquant.

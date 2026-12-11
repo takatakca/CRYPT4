@@ -14,6 +14,27 @@
 // created_at. Fixed whitelist — never interpolate user input into the SQL.
 const TABLES = ["intake", "contact_requests", "privacy_requests"];
 
+// Constant-time string compare (Worker-safe: no node:crypto). Returns false on
+// any length mismatch or difference without early-exiting on content.
+function constantTimeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// Authorize an unattended (cron) retention trigger via a service token.
+// Returns "off" when no CRYPT4_OPS_TOKEN is configured (feature disabled),
+// "ok" when the Bearer token matches, "denied" otherwise.
+export function opsRetentionAuth(env, authorizationHeader) {
+  const token = env?.CRYPT4_OPS_TOKEN;
+  if (!token) return "off";
+  const header = typeof authorizationHeader === "string" ? authorizationHeader : "";
+  const match = header.match(/^Bearer (.+)$/);
+  if (!match) return "denied";
+  return constantTimeEqual(match[1], token) ? "ok" : "denied";
+}
+
 export function retentionDays(env) {
   const raw = env?.CRYPT4_RETENTION_DAYS;
   if (raw === undefined || raw === null || raw === "") return null;

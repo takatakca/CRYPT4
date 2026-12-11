@@ -1,5 +1,6 @@
 import { workspaceRoute } from "./workspace.js";
 import { commerceRoute, negotiateLocale } from "./commerce.js";
+import { opsRetentionAuth, purgeExpired } from "./retention.js";
 
 const notice = "2026-12-04";
 const maxBody = 4096;
@@ -367,6 +368,16 @@ async function route(request, env) {
   if (pathname === "/v1/public/demo-requests") {
     if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
     return submit(request, env);
+  }
+  if (pathname === "/v1/ops/retention") {
+    // Unattended Law 25 retention trigger for a scheduled job (e.g. Coolify cron).
+    // Guarded by a service token; disabled (404) unless CRYPT4_OPS_TOKEN is set.
+    // purgeExpired itself no-ops unless CRYPT4_RETENTION_DAYS is configured.
+    if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
+    const auth = opsRetentionAuth(env, request.headers.get("authorization"));
+    if (auth === "off") return json(404, { error: "not_found" });
+    if (auth !== "ok") return json(401, { error: "unauthorized" });
+    return json(200, await purgeExpired(env));
   }
   if (!["GET", "HEAD"].includes(method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
   if (pathname === "/healthz") return json(200, { ok: true, service: "crypt4" });
