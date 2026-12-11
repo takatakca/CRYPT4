@@ -29,6 +29,13 @@
       "when": 1796601600000,
       "tag": "0003_intake_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797033600000,
+      "tag": "0004_org_admin",
+      "breakpoints": true
     }
   ]
 }

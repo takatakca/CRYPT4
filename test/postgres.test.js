@@ -41,6 +41,7 @@ test("migrations apply once under concurrent start and refuse a newer schema", {
   assert.deepEqual(results, [
     { version: 1, name: "0000_intake.sql" }, { version: 2, name: "0001_workspace.sql" },
     { version: 3, name: "0002_commerce.sql" }, { version: 4, name: "0003_intake_rate_limit.sql" },
+    { version: 5, name: "0004_org_admin.sql" },
   ]);
   const column = await db.prepare(
     "SELECT data_type FROM information_schema.columns WHERE table_name = 'workspace_sessions' AND column_name = 'expires_at'"
@@ -144,4 +145,41 @@ test("intake rate limit counts distinct keys per client on PostgreSQL, including
   const accepted = (await db.prepare("SELECT COUNT(*) AS n FROM intake").first()).n;
   assert.equal(accepted, statuses.filter((s) => s === 202).length);
   assert.equal((await send(randomUUID(), "203.0.113.50")).status, 202);
+});
+
+test("org admin console: single-use invitation and last-admin guard hold under concurrency on PostgreSQL", { skip }, async (t) => {
+  const db = await fresh(t);
+  const env = { DB: db, CRYPT4_AUTH_ORIGIN: origin, TAKATAK_ISSUER: issuer, TAKATAK_CLIENT_ID: "crypt4" };
+  const tokens = {};
+  for (const who of ["admin1", "admin2", "guest1", "guest2", "guest3"]) {
+    tokens[who] = createHash("sha256").update(who).digest("hex");
+    await db.prepare("INSERT INTO workspace_sessions VALUES (?, ?, ?, ?)")
+      .bind(createHash("sha256").update(tokens[who]).digest("hex"), issuer, who, Date.now() + 60000).run();
+  }
+  await db.prepare("INSERT INTO organizations (id, name, status) VALUES ('acme', 'Acme', 'active')").run();
+  for (const who of ["admin1", "admin2"]) {
+    await db.prepare("INSERT INTO memberships (organization_id, issuer, subject, role) VALUES ('acme', ?, ?, 'org_admin')").bind(issuer, who).run();
+  }
+  const post = (who, path, body) => app.fetch(new Request(origin + path, {
+    method: "POST",
+    headers: { origin, cookie: "__Host-crypt4_session=" + tokens[who], "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body).toString(),
+  }), env);
+  const created = await post("admin1", "/v1/org/acme/invitations", { role: "member" });
+  assert.equal(created.status, 200);
+  const code = (await created.text()).match(/invitation=([a-f0-9]{64})/)[1];
+  const redeemed = await Promise.all(["guest1", "guest2", "guest3"].map((who) => post(who, "/v1/invitations/redeem", { code })));
+  const joined = redeemed.filter((r) => r.headers.get("location") === "/espace/?joined=1").length;
+  assert.equal(joined, 1);
+  const members = await db.prepare("SELECT COUNT(*) AS n FROM memberships WHERE organization_id = 'acme' AND role = 'member' AND revoked_at IS NULL").first();
+  assert.equal(members.n, 1);
+  const revocations = await Promise.all([
+    post("admin1", "/v1/org/acme/members/revoke", { issuer, subject: "admin2" }),
+    post("admin2", "/v1/org/acme/members/revoke", { issuer, subject: "admin1" }),
+  ]);
+  // Either both race (the guard and its re-check keep one admin) or one commits
+  // first and the other actor is no longer an admin (404).
+  assert.ok(revocations.every((r) => r.status === 303 || r.status === 404));
+  const admins = await db.prepare("SELECT COUNT(*) AS n FROM memberships WHERE organization_id = 'acme' AND role = 'org_admin' AND revoked_at IS NULL").first();
+  assert.ok(admins.n >= 1, "an organization must keep at least one administrator");
 });
