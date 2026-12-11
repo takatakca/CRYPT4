@@ -6,7 +6,7 @@ export function openDatabase(filename) {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
   db.exec("BEGIN IMMEDIATE");
   try {
-    const migrations = ["0000_intake.sql", "0001_workspace.sql", "0002_commerce.sql", "0003_intake_rate_limit.sql"];
+    const migrations = ["0000_intake.sql", "0001_workspace.sql", "0002_commerce.sql", "0003_intake_rate_limit.sql", "0004_org_admin.sql"];
     const version = db.prepare("PRAGMA user_version").get().user_version;
     if (version > migrations.length) throw new Error("Database schema is newer than the application");
     for (const filename of migrations.slice(version)) {
