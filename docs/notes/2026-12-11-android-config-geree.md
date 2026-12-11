@@ -46,3 +46,12 @@
 ## Non fait (consignes)
 
 Aucune fusion, aucun déploiement, aucun secret, aucun courriel ni envoi externe, aucun achat. Coolify, OIDC et domaine : sans changement, toujours bloqués côté Matt.
+
+## Résultat CI (reprise après limite d'usage, 2026-12-11, vers 18:55 HNE)
+
+- PR #18 (`feature/android-managed-config`, tête `548250d`) : exécution GitHub Actions « CRYPT4 Android lab » `48894763376` **réussie**.
+  - `gradle :app:testDebugUnitTest` réussi : `compileDebugUnitTestKotlin` a compilé `ManagedPolicyTest`, et la tâche de test a tourné (pas « NO-SOURCE »). Le journal n'affiche pas de compte ; les 6 tests ont été vérifiés en local.
+  - `gradle :app:assembleDebug -Pcrypt4Arm64=true` réussi : `MainActivity`, `ManagedPolicyReader` et les ressources compilent (SDK 36, aucun avertissement Kotlin `w:`). Artefact `crypt4-android-lab` (APK de débogage, 25 080 408 octets).
+- Seul avertissement : `actions/setup-java@v4` est déprécié. Il est sans effet sur ce changement ; passer à la v5 dans une PR séparée.
+- `main` = `1b60e8a`, inchangé. PR #15, #16 et #17 toujours ouvertes et non fusionnées ; aucun conflit avec la #18.
+- **Non fusionnée** : la décision revient à Matt. Pas d'essai sur téléphone ni avec une console EMM réelle. — Taktak

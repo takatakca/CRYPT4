@@ -110,7 +110,7 @@ Voir docs/notes/2026-12-09-audit-site-public.md pour les preuves et écarts dét
 
 ## Android — configuration gérée EMM/MDM, 2026-12-11
 
-Branche `feature/android-managed-config` (PR à venir, non fusionnée) : managed configurations Android (6 clés), barrière mise à jour / verrouillage, déconnexion après inactivité, écran de blocage ; la politique ne peut que restreindre. `ManagedPolicyTest` passe 6/6 en local (Kotlin 2.0.21 et JUnit 4.13.2 de Gradle) ; l'APK est vérifié par la CI Android lab. Détails : `docs/notes/2026-12-11-android-config-geree.md`. Aucune fusion, aucun déploiement, aucun courriel. — Taktak
+PR #18 `feature/android-managed-config` (CI Android lab `48894763376` verte : tests unitaires et APK, non fusionnée) : managed configurations Android (6 clés), barrière mise à jour / verrouillage, déconnexion après inactivité, écran de blocage ; la politique ne peut que restreindre. `ManagedPolicyTest` passe 6/6 en local (Kotlin 2.0.21 et JUnit 4.13.2 de Gradle) ; l'APK est vérifié par la CI Android lab. Détails : `docs/notes/2026-12-11-android-config-geree.md`. Aucune fusion, aucun déploiement, aucun courriel. — Taktak
 
 
 ## Correction partielle du site MIMT — PR #154, 2026-12-09
