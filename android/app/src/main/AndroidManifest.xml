@@ -3,6 +3,8 @@
   <application android:allowBackup="false" android:label="CRYPT4 Lab"
       android:networkSecurityConfig="@xml/local_network"
       android:theme="@android:style/Theme.Material.NoActionBar">
+    <meta-data android:name="android.content.APP_RESTRICTIONS"
+        android:resource="@xml/app_restrictions" />
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
