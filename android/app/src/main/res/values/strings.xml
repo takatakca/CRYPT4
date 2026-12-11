@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="policy_organization_id_title">Identifiant de l’organisation</string>
+  <string name="policy_organization_id_description">Identifiant CRYPT4 de l’organisation qui gère cet appareil (lettres, chiffres, point, tiret, trait de soulignement; 64 caractères au plus).</string>
+  <string name="policy_organization_name_title">Nom de l’organisation</string>
+  <string name="policy_organization_name_description">Nom affiché dans l’application pour indiquer que l’appareil est géré (120 caractères au plus).</string>
+  <string name="policy_require_device_lock_title">Exiger le verrouillage de l’appareil</string>
+  <string name="policy_require_device_lock_description">Bloque l’application tant que l’appareil n’a pas de code, de schéma ou de mot de passe de verrouillage.</string>
+  <string name="policy_minimum_version_code_title">Version minimale de l’application</string>
+  <string name="policy_minimum_version_code_description">Numéro de version (versionCode) en dessous duquel l’application est bloquée jusqu’à sa mise à jour. 0 = aucune exigence.</string>
+  <string name="policy_inactivity_lock_minutes_title">Déconnexion après inactivité (minutes)</string>
+  <string name="policy_inactivity_lock_minutes_description">Ferme la session si l’application reste en arrière-plan au moins ce nombre de minutes (1 à 1440). 0 = désactivé.</string>
+  <string name="policy_support_contact_title">Contact de soutien</string>
+  <string name="policy_support_contact_description">Courriel ou numéro affiché quand l’accès est bloqué (200 caractères au plus).</string>
+  <string name="managed_by">Appareil géré par %1$s</string>
+  <string name="managed_generic">Appareil géré par votre organisation</string>
+  <string name="blocked_title">Accès suspendu</string>
+  <string name="blocked_update">Votre organisation exige une version plus récente de CRYPT4. Mettez l’application à jour pour continuer.</string>
+  <string name="blocked_device_lock">Votre organisation exige un verrouillage d’écran (code, schéma ou mot de passe). Activez-le dans les réglages de l’appareil, puis revenez.</string>
+  <string name="blocked_support">Soutien : %1$s</string>
+  <string name="inactivity_signed_out">Session fermée après une période d’inactivité, selon la politique de votre organisation.</string>
+</resources>
