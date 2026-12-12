@@ -45,3 +45,8 @@ Aucune fusion (#15 à #18 intactes), aucun déploiement, aucun secret, rétentio
 2. `CRYPT4_RETENTION_DAYS`.
 3. Coolify, OIDC TAKATAK de production et nom de domaine : sans changement.
 4. Suite possible sans accès : afficher les alertes dans le client Android de laboratoire, en lisant `/v1/session/alerts` (cela demandera une session web côté mobile, liée à l'OIDC).
+
+## Résultat CI
+
+- PR #19 (base `feature/org-admin-console`, tête `0347153`) : exécution GitHub Actions « CRYPT4 web checks » `48903170179` **réussie**. Node 24, service PostgreSQL 16 ; `npm test` donne **50 réussis, 0 échec, 0 ignoré**, dont le test OIDC avec `jose` réel, le test PostgreSQL des alertes, la mise à niveau SQLite v5 → v6 et les matrices QR de référence ; `npm run build` passe. État de la PR : `clean`.
+- **Non fusionnée.** Ordre logique : #17, puis #19 (rebasée sur `main`), selon la décision de Matt. Miroir Drive : `NOTE-CRYPT4-2026-12-11c-alertes-qr.md`. — Taktak

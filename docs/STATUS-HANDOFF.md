@@ -118,5 +118,5 @@ PR #17 `feature/org-admin-console` (CI `48890802877` verte, 40/40, non fusionné
 
 ## Alertes d'organisation (0005) et invitation par code QR, 2026-12-11
 
-Branche `feature/org-alerts`, empilée sur la PR #17 (PR à venir, non fusionnée) : diffusion d'alertes `org_admin` vers les membres (espace et `GET /v1/session/alerts`, aucun envoi externe), migration `0005_org_alerts`, code QR sur la page d'invitation (encodeur `worker/qr.js` sans dépendance). Vérifié localement : 49/50 (OIDC = `jose`, CI) ; mises à niveau v5 → v6 sans perte ; QR 181/181 décodés exactement par OpenCV, et de bout en bout sur la vraie page. Détails : `docs/notes/2026-12-11-alertes-qr.md`. — Taktak
+PR #19 `feature/org-alerts`, empilée sur la PR #17 (CI `48903170179` verte, 50/50, non fusionnée) : diffusion d'alertes `org_admin` vers les membres (espace et `GET /v1/session/alerts`, aucun envoi externe), migration `0005_org_alerts`, code QR sur la page d'invitation (encodeur `worker/qr.js` sans dépendance). Vérifié localement : 49/50 (OIDC = `jose`, CI) ; mises à niveau v5 → v6 sans perte ; QR 181/181 décodés exactement par OpenCV, et de bout en bout sur la vraie page. Détails : `docs/notes/2026-12-11-alertes-qr.md`. — Taktak
 
