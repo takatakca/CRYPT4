@@ -6,10 +6,11 @@ body{max-width:68rem;margin:0 auto;padding:1.5rem}a{color:#a3d7ff}header{display
 h1,h2,h3{line-height:1.2}input,select{font:inherit;padding:.35rem;border-radius:.4rem;border:1px solid #304b63;background:#0b1c32;color:#eaf4ff;max-width:100%}section{margin:2rem 0}ul{padding-left:1.25rem}.table{overflow:auto}
 table{width:100%;border-collapse:collapse;min-width:38rem}th,td{text-align:left;border-bottom:1px solid #304b63;padding:.65rem;vertical-align:top}
 button{background:#8dccff;color:#0b1c32;border:0;border-radius:.5rem;padding:.45rem .8rem;font:inherit;font-weight:650;cursor:pointer}
-:focus-visible{outline:3px solid #92d1ff;outline-offset:4px}a,td{overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #92d1ff;outline-offset:4px}textarea{font:inherit;width:100%;max-width:40rem;border-radius:.4rem;border:1px solid #304b63;background:#0b1c32;color:#eaf4ff}.stack label{display:block;margin:.5rem 0}.alerts{list-style:none;padding:0}.alert{border-left:4px solid #8dccff;padding:.25rem .75rem;margin:.75rem 0}.alert.urgent{border-color:#ff9b8d}.alert .body{white-space:pre-line;margin:.25rem 0}.qr svg{background:#fff;padding:.5rem;border-radius:.5rem;max-width:100%;height:auto}a,td{overflow-wrap:anywhere}
 `;
 // Organization self-service administration (org_admin): see worker/org-admin.js.
 import { adminPanels, adminWords, handleAdmin, renderAdmin, renderJoin } from "./org-admin.js";
+import { memberAlerts, renderMemberAlerts } from "./org-alerts.js";
 
 const words = {
   fr: {
@@ -107,6 +108,7 @@ function render(locale, config, data, submitted, failed, sessions, revoked, cont
     access = `<section><h2>${c.organizations}</h2>${items ? "<ul>" + items + "</ul>" : "<p>" + c.empty + "</p>"}</section>`;
   }
   if (extra.notice) access = `<p role="status">${escape(extra.notice)}</p>` + access;
+  access = (extra.alerts ?? "") + access;
   access += extra.join ?? "";
   access += extra.admin ?? "";
   if (sessions) access += `<section><h2>${c.sessions}</h2><p>${c.active}: ${sessions.active}</p><p>${c.sessionNote}</p>${revoked ? `<p role="status">${c.revoked}</p>` : ""}<form method="post" action="/v1/session/revoke-others?lang=${locale}"><button>${c.revokeOthers}</button></form></section>`;
@@ -164,11 +166,19 @@ export async function workspaceRoute(request, env, json, headers) {
     const extra = {
       notice,
       join: renderJoin(locale, Boolean(user), url.searchParams.get("invitation")),
+      alerts: user ? renderMemberAlerts(locale, await memberAlerts(env, user)) : "",
       admin: user ? renderAdmin(locale, await adminPanels(env, user), user, words[locale]) : "",
     };
     return new Response(render(locale, config, data, submitted, failed, user ? await sessionSummary(env, user) : null, url.searchParams.get("sessions") === "revoked", contactReqs, privacyReqs, extra), {
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
     });
+  }
+
+  if (path === "/v1/session/alerts") {
+    if (!["GET", "HEAD"].includes(request.method)) return json(405, { error: "method" }, { Allow: "GET, HEAD" });
+    const user = await getSession(request, env, config);
+    if (!user) return json(401, { error: "sign_in_required" });
+    return json(200, { alerts: await memberAlerts(env, user) });
   }
 
   if (path === "/v1/session/context" || path === "/v1/session/summary") {

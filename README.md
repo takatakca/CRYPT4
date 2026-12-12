@@ -54,6 +54,12 @@ Un administrateur d’organisation actif (rôle `org_admin`, organisation `activ
 
 Tous ces appels exigent une session valide et une requête de même origine. Un non-administrateur ou une autre organisation reçoit `404`. La migration `0004_org_admin` (SQLite et PostgreSQL) ajoute les tables `invitations` et `org_audit`, couvertes par `/readyz`. L’opérateur et `scripts/access.mjs` restent la voie de création des organisations et du premier administrateur.
 
+## Alertes d’organisation et invitation par code QR
+
+**Alertes :** un administrateur d’organisation publie depuis l’espace une alerte « information » ou « urgent » (titre de 120 caractères au plus, message de 1000 au plus, durée de 1 à 720 heures, 72 par défaut ; 20 alertes actives au maximum). Tous les membres actifs la voient en tête de leur espace, les urgentes d’abord, et par `GET /v1/session/alerts` (JSON, pour le futur client mobile). L’alerte expire seule ou peut être retirée. Publication et retrait sont inscrits au journal d’activité. Les organisations suspendues et les non-membres ne voient rien. **Aucun envoi externe** (ni courriel, ni SMS, ni notification poussée). Migration `0005_org_alerts` : table `org_alerts`, couverte par `/readyz`, et élargissement de la contrainte d’actions de `org_audit` (reconstruction de la table sous SQLite, remplacement de la contrainte sous PostgreSQL).
+
+**Code QR :** la page qui affiche une nouvelle invitation montre aussi le lien sous forme de code QR (SVG intégré, aucune ressource externe), avec la même règle d’usage unique et la même expiration. L’encodeur `worker/qr.js` est sans dépendance (ISO/IEC 18004, mode octet, niveau M, versions 1 à 10). Il est vérifié par des tests JS et, hors CI, par `scripts/verify-qr.py`, qui décode les codes avec OpenCV.
+
 ## Connexions à l’espace
 
 L’espace FR/EN affiche le nombre de sessions actives du compte et permet de

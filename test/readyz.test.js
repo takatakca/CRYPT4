@@ -15,7 +15,7 @@ test("readyz is ready with the full schema and not-ready when any migrated table
 
   // Each table below is created by a migration the deploy must have applied.
   // Dropping any one simulates that migration not running, and /readyz must 503.
-  for (const table of ["contact_requests", "privacy_requests", "intake_attempts", "invitations", "org_audit"]) {
+  for (const table of ["contact_requests", "privacy_requests", "intake_attempts", "invitations", "org_audit", "org_alerts"]) {
     const scratch = openDatabase(":memory:");
     scratch.prepare("DROP TABLE " + table).bind().run();
     assert.equal(
