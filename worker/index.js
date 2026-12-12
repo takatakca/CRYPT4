@@ -374,13 +374,13 @@ async function route(request, env) {
     if (!env.DB) return json(503, { ok: false });
     // Touch every table the deployed schema must have, so a green /readyz proves
     // all migrations applied (0002: contact_requests, privacy_requests;
-    // 0003: intake_attempts; 0004: invitations, org_audit). Empty tables are fine — the CROSS JOIN executes and
+    // 0003: intake_attempts; 0004: invitations, org_audit; 0005: org_alerts). Empty tables are fine — the CROSS JOIN executes and
     // validates they exist; a missing table throws and the probe reports not-ready.
     try {
       await env.DB.prepare(
         "SELECT 1 FROM workspace_sessions w CROSS JOIN intake i " +
         "CROSS JOIN contact_requests c CROSS JOIN privacy_requests p " +
-        "CROSS JOIN intake_attempts n CROSS JOIN invitations v CROSS JOIN org_audit a LIMIT 1"
+        "CROSS JOIN intake_attempts n CROSS JOIN invitations v CROSS JOIN org_audit a CROSS JOIN org_alerts l LIMIT 1"
       ).first();
     } catch {
       return json(503, { ok: false });

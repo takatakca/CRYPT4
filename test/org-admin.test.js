@@ -37,6 +37,7 @@ async function invite(post, who = "admin", role = "member") {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
   const page = await response.text();
+  assert.match(page, /<figure class="qr"><svg [^>]*aria-label="Invitation QR code"/);
   const code = page.match(/\/en\/workspace\/\?invitation=([a-f0-9]{64})/)[1];
   return { code, page };
 }
