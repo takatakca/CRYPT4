@@ -182,10 +182,12 @@ test("TAKATAK OIDC fails closed on a malformed endpoint-origin allowlist", async
     DB: db, CRYPT4_AUTH_ORIGIN: origin, TAKATAK_ISSUER: issuer, TAKATAK_CLIENT_ID: clientId,
     TAKATAK_ALLOWED_ENDPOINT_ORIGINS: "https://identity-edge.example.test/path",
   };
-  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (...args) => {
+    calls.push(args);
     throw new Error("Discovery must not be fetched with an invalid allowlist");
   });
   const response = await app.fetch(new Request(origin + "/auth/start"), env);
   assert.equal(response.status, 503);
-  assert.equal(fetchMock.mock.callCount(), 0);
+  assert.equal(calls.length, 0);
 });
