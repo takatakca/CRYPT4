@@ -115,3 +115,80 @@ Réconciliation :
 - État global : **NON FINALISÉ — aucune preuve LIVE de production nouvelle obtenue pendant cet audit.**
 
 — Taktak
+
+
+## Addendum — audit successeur indépendant, 2026-12-14 15:03 HNE
+
+### Tête réelle et correction du présent journal
+- Lecture directe de `refs/heads/main` : `00f5755fe818bd73295c4a0fcbaec3e2b0bce762`.
+- Le commit `00f5755fe818bd73295c4a0fcbaec3e2b0bce762`, daté 2026-12-14 12:43:17 UTC, est le seul commit après `1b60e8a7a62fc24010097fcf2c7198d3818a6596`. Le compare GitHub confirme 1 commit ahead, 0 behind et un seul fichier modifié : ajout de cette note. Il ne contient aucun changement applicatif.
+- La présente note avait donc une tête de départ dépassée dès son propre commit. Les références à `1b60e8a7` restent utiles comme ancienne base de PR, mais ne sont plus la tête actuelle de main.
+- Arbre Git récursif actuel complet : `truncated=false`. Les dossiers/fichiers Android, docs, migrations, messaging, scripts, tests et Worker sont présents.
+
+### Six PR — vérification directe et CI sur SHA exact
+| PR | État / base / tête | CI relue directement | Conclusion |
+|---|---|---|---|
+| #15 | OPEN; base `8a9f34fb9b226f0f2976875a33e955e1d4008ba1`; tête `cb9a361e5bba4833bd2321ffdec405ebb09d31ad` | run 48727768000, pull_request, completed/success sur cette tête | Rétention durable + endpoint de cron. Base ancienne; non fusionnée. |
+| #16 | OPEN; base `8a9f34fb9b226f0f2976875a33e955e1d4008ba1`; tête `d1bc7cbf4896b922ad813d67e3dd470f5637079e` | Aucun run retourné sur cette tête | Documentation seulement; ne pas appeler CI verte. Base ancienne. |
+| #17 | OPEN; base `1b60e8a7a62fc24010097fcf2c7198d3818a6596`; tête `2a342ab946f3f75939ec99cdb4520e7371346fd6` | run 48890991980, completed/success sur cette tête | Console org_admin, invitations et journal; pas de test réel OIDC/production. |
+| #18 | OPEN; base `1b60e8a7a62fc24010097fcf2c7198d3818a6596`; tête `9022bf9b9271d36051c93879991768872d120ee0` | run 48901274532, completed/success sur cette tête | Configuration Android gérée; pas de téléphone ni console EMM réelle. |
+| #19 | OPEN; base = branche #17, tête #17 `2a342ab946f3f75939ec99cdb4520e7371346fd6`; tête #19 `ccc800e4158aef1b8ae3185d49ba356cb159a8b5` | run 48903342033, completed/success sur cette tête | Alertes + QR; dépend de #17, doit être retargetée/rebasée après décision sur #17. |
+| #20 | OPEN, draft; base `1b60e8a7a62fc24010097fcf2c7198d3818a6596`; tête `6e3a33e67066b9d52c44c10ff985d21a5c00117e` | run 49272482495, completed/success sur cette tête | Durcissement des origines OIDC; correctif non présent sur main. |
+
+- Recherche GitHub des issues ouvertes dans `takatakca/CRYPT4` : zéro résultat.
+- Le statut `mergeable=true` ne constitue ni approbation ni preuve que la PR est validée sur la tête actuelle de main.
+- Les cinq succès CI sont des vérifications de branches. Le README précise que les vérifications web ne se connectent pas au serveur MIMT et ne déclenchent aucun déploiement de production.
+
+### Constats techniques indépendants
+1. `package.json` impose Node `>=24`; dépendances déclarées : `jose` et `esbuild`.
+2. README : PostgreSQL/Coolify seulement en production via `DATABASE_URL`; démarrage production refusé sans cette variable. SQLite est réservé au développement/tests; MongoDB non pris en charge.
+3. Migrations PostgreSQL présentes sur main : 0000 intake, 0001 workspace, 0002 commerce/Loi 25, 0003 rate limit. `scripts/postgres.mjs` applique les migrations au démarrage sous `pg_advisory_xact_lock` et journalise dans `crypt4_schema_migrations`.
+4. `test/migrations-consistency.test.js` compare les listes SQLite/PostgreSQL et le journal Drizzle, et vérifie l'existence des fichiers des deux dialectes.
+5. `test/readyz.test.js` vérifie qu'une table migrée manquante fait retourner 503. Les notes historiques décrivent la sonde comme couvrant cinq tables; cela ne prouve pas qu'une base de production existe.
+6. Limite d'abus documentée : cinq nouvelles demandes par adresse sur 600 secondes par défaut; stockage indisponible = refus 503; proxy Coolify documenté avec `CRYPT4_TRUSTED_PROXY_HOPS=1`.
+7. Le code `worker/identity.js` actuellement sur main vérifie le protocole HTTPS des endpoints OIDC mais n'impose pas leur origine exacte égale à celle de l'émetteur.
+8. PR #20 ajoute une liste blanche d'origines HTTPS exactes pour authorization_endpoint, token_endpoint et jwks_uri; rejette les entrées mal formées; applique no-store et les politiques de redirection. Ce correctif reste hors main jusqu'à une fusion autorisée.
+9. Le code principal prévoit des sessions de huit heures et une tentative de connexion à durée limitée; les tests OIDC utilisent des fournisseurs synthétiques et ne certifient pas l'intégration TAKATAK de production.
+10. Les migrations 0004 (administration) et 0005 (alertes) ne sont pas dans l'arbre main observé; elles sont portées par les PR #17 et #19 non fusionnées.
+11. PR #15 ajoute la purge des tables durables `intake`, `contact_requests`, `privacy_requests`, ainsi qu'un endpoint de cron `/v1/ops/retention`. Cette fonctionnalité n'est pas sur main.
+12. `CRYPT4_RETENTION_DAYS` est une décision propriétaire; absence/valeur invalide désactive la purge. Attention : la purge par âge peut supprimer des demandes non traitées.
+13. `CRYPT4_OPS_TOKEN` est requis pour activer l'endpoint de cron; sa configuration et le cron Coolify ne sont pas vérifiés.
+14. PR #17 décrit invitations à usage unique, 7 jours, empreinte SHA-256, maximum 50 invitations en attente, journal par organisation et garde du dernier administrateur. Non fusionnée.
+15. PR #18 décrit six restrictions de configuration gérée Android et six tests JUnit; aucune validation sur téléphone/console EMM réelle.
+16. PR #19 décrit alertes d'organisation (20 actives max, durée 1–720 heures, défaut 72 heures) et QR pour invitations; aucun envoi externe email/SMS/push. PR empilée sur #17.
+17. Le manifeste Android main nomme l'application « CRYPT4 Lab »; l'écran de connexion demande un compte fictif de laboratoire et une connexion locale par USB. Ne pas présenter cette application comme client commercial de production.
+18. `docs/E2EE-DESIGN.md` porte explicitement le statut CONCEPTION, non implémenté dans ce dépôt; audit cryptographique indépendant requis avant toute affirmation publique.
+19. `docs/DEPLOY-MIGRATIONS.md` fixe PostgreSQL/Coolify comme chemin canonique et indique que D1 est abandonné.
+20. La CI GitHub ne prouve ni service PostgreSQL Coolify, ni DNS/TLS, ni sauvegardes/restauration, ni rollback, ni SHA réellement servi.
+
+### Réconciliation Drive, dates, prix et décisions
+- La note Drive canonique « NOTE CRYPT4 — 2026-12-09 (c) » a été retrouvée; métadonnées Drive : mise à jour 2026-12-14 12:43:20 UTC. Les notes individuelles #15 retention, #17 console, #18 MDM, #19 alertes/QR, #16 concurrent et les notes de migrations/E2EE ont été relues dans cette passe.
+- Les notes 11 décembre sont historiques et contiennent des SHA/runs antérieurs; les références GitHub/Actions du tableau ci-dessus sont prioritaires.
+- Décision commerciale du 2026-12-07 consignée dans la note Drive : forfait 3 mois = 1 000 $/mois; forfait 6 mois = 5 000 $ au total; rabais nouveau client = AUCUN. Ces prix sont des décisions/documentation, pas une preuve de ventes ou paiements.
+- SMTP : la note du 7 décembre dit que Gmail SMTP agence (smtp.gmail.com, port 587) a été décidé pour le déploiement; d'autres notes disent que secrets/config opérationnels Coolify restent à confirmer. Conclusion réconciliée : choix de transport documenté, mais configuration et livraison SMTP en production non certifiées. SMTP seulement; aucun courriel envoyé.
+- Le handoff `docs/STATUS-HANDOFF.md` conserve un en-tête du 6 décembre et des sections historiques; ne pas l'utiliser seul comme état courant.
+- L'intégration du site public MIMT est dans un dépôt séparé `takatakca/mimtcaapp`. Les notes historiques indiquent un pilote Android sur invitation; aucune sonde live actuelle du service CRYPT4 autonome ni preuve de SHA de production n'a été obtenue dans cette passe.
+- Aucun montant de coût d'hébergement, de coût fournisseur, de chiffre d'affaires ou de paiement CRYPT4 n'a été prouvé par les sources lues.
+
+### Tableau de décision et état final
+| Sujet | État confirmé | Action/approbation restante |
+|---|---|---|
+| Main | `00f5755f`, commit documentaire seulement | Actualiser les références de tête dans les notes/handoff |
+| #15/#16 | PR ouvertes; bases anciennes | Rebase/validation sur main et approbation explicite avant fusion |
+| #17/#18/#20 | PR ouvertes; bases 1b60e8a7 | Revalidation contre main et décision Matt |
+| #19 | PR empilée sur #17 | Décider #17 puis rebaser/retargeter #19 |
+| OIDC | Défaut d'origine non corrigé sur main; correctif #20 CI verte mais non fusionné | Décision de fusion et validation issuer/client/callback en production |
+| Rétention | Code #15 non fusionné; durée non fixée | Décision de durée et configuration sécurisée du jeton/cron |
+| PostgreSQL | Code et migrations présents | Service réel Coolify, migration, backups/restore à prouver |
+| SMTP | SMTP Gmail 587 décidé dans une note | Configuration opérationnelle à confirmer; aucun envoi |
+| Android/MDM | Laboratoire | Téléphone, EMM, distribution et tests réels |
+| E2EE | Conception seulement | Implémentation, revue/audit indépendant |
+| Production | Aucune preuve nouvelle de service CRYPT4 autonome | Domaine, DNS/TLS, SHA servi, /healthz, /readyz, login, isolation, rollback |
+
+### Restrictions et résultat de cette passe
+- Aucun merge, rebase, déploiement, redémarrage, modification de secret, modification de rétention, achat, paiement, envoi externe ou courriel.
+- Aucun accès Coolify ni aucune donnée client/base de production consultés.
+- Statut : NON FINALISÉ. Les tests CI sont des preuves de code sur branches, non une certification LIVE.
+- Prochaine étape sûre : comparer les six branches à `00f5755f`, décider PR par PR, traiter le correctif OIDC #20 avant d'autoriser un vrai parcours OIDC, puis obtenir l'accès administrateur Coolify pour la vérification production. Ne pas activer l'intake public avant la recette complète.
+
+— Taktak
