@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="policy_organization_id_title">Organization identifier</string>
+  <string name="policy_organization_id_description">CRYPT4 identifier of the organization managing this device (letters, digits, dot, dash, underscore; at most 64 characters).</string>
+  <string name="policy_organization_name_title">Organization name</string>
+  <string name="policy_organization_name_description">Name shown in the app to indicate the device is managed (at most 120 characters).</string>
+  <string name="policy_require_device_lock_title">Require a device lock</string>
+  <string name="policy_require_device_lock_description">Blocks the app until the device has a PIN, pattern or password screen lock.</string>
+  <string name="policy_minimum_version_code_title">Minimum app version</string>
+  <string name="policy_minimum_version_code_description">Version number (versionCode) below which the app is blocked until updated. 0 = no requirement.</string>
+  <string name="policy_inactivity_lock_minutes_title">Sign out after inactivity (minutes)</string>
+  <string name="policy_inactivity_lock_minutes_description">Closes the session if the app stays in the background at least this many minutes (1 to 1440). 0 = off.</string>
+  <string name="policy_support_contact_title">Support contact</string>
+  <string name="policy_support_contact_description">Email or phone number shown when access is blocked (at most 200 characters).</string>
+  <string name="managed_by">Device managed by %1$s</string>
+  <string name="managed_generic">Device managed by your organization</string>
+  <string name="blocked_title">Access suspended</string>
+  <string name="blocked_update">Your organization requires a newer version of CRYPT4. Update the app to continue.</string>
+  <string name="blocked_device_lock">Your organization requires a screen lock (PIN, pattern or password). Turn it on in the device settings, then come back.</string>
+  <string name="blocked_support">Support: %1$s</string>
+  <string name="inactivity_signed_out">Session closed after a period of inactivity, per your organization’s policy.</string>
+</resources>

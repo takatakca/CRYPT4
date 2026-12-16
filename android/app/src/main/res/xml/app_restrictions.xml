@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android managed configurations for CRYPT4, set by the organization's EMM/MDM.
+     Policy can only make the app stricter; see ManagedPolicy.kt. -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+  <restriction android:key="organization_id"
+      android:title="@string/policy_organization_id_title"
+      android:description="@string/policy_organization_id_description"
+      android:restrictionType="string" />
+  <restriction android:key="organization_name"
+      android:title="@string/policy_organization_name_title"
+      android:description="@string/policy_organization_name_description"
+      android:restrictionType="string" />
+  <restriction android:key="require_device_lock"
+      android:title="@string/policy_require_device_lock_title"
+      android:description="@string/policy_require_device_lock_description"
+      android:restrictionType="bool"
+      android:defaultValue="false" />
+  <restriction android:key="minimum_version_code"
+      android:title="@string/policy_minimum_version_code_title"
+      android:description="@string/policy_minimum_version_code_description"
+      android:restrictionType="integer"
+      android:defaultValue="0" />
+  <restriction android:key="inactivity_lock_minutes"
+      android:title="@string/policy_inactivity_lock_minutes_title"
+      android:description="@string/policy_inactivity_lock_minutes_description"
+      android:restrictionType="integer"
+      android:defaultValue="0" />
+  <restriction android:key="support_contact"
+      android:title="@string/policy_support_contact_title"
+      android:description="@string/policy_support_contact_description"
+      android:restrictionType="string" />
+</restrictions>

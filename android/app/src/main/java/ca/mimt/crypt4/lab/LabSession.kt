@@ -34,6 +34,8 @@ internal class LabSession(
     private var generation = 0
     private val messages = mutableListOf<String?>()
 
+    val connected: Boolean get() = client != null
+
     suspend fun connect(username: String, password: String) {
         check(client == null)
         val connection = ClientBuilder().homeserverUrl("http://127.0.0.1:8988")
