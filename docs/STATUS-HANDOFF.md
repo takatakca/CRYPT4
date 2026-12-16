@@ -1,10 +1,10 @@
 # CRYPT4 — Status / handoff
 
-**Updated:** 2026-12-06 13:30 (Montréal)  
+**Updated:** 2026-12-09 09:15 (Montréal)  
 **Maintainer note:** Taktak  
 **Repository:** https://github.com/takatakca/CRYPT4  
 **Branch:** main  
-**Verified main HEAD:** `f03bcc6abb07912a913595fdfe08b3ca3bfe3ccd`
+**Verified main HEAD:** `8a9f34fb` (merge of PR #14; CI run `48145429534` green). PRs #10, #12, #13, #14 merged; PR #15 (Law 25 retention) open, `clean`, CI green, awaiting Matt. **Exact list of what Matt must decide/provide: `docs/notes/2026-12-09-etat-blocages-concurrent.md`.**
 
 ## Verified baseline
 
@@ -48,10 +48,12 @@
 4. Review and implement abuse/rate limiting, privacy/retention, audit, backups, restore, readiness, and SMTP-only operational acknowledgement. **Rate limiting:** implemented in PR #12 (`feature/intake-rate-limit`, CI `47683946331` green 19/19, merge pending — agent-session permission refused it; see `docs/notes/2026-12-06-intake-rate-limit.md`); on Coolify set `CRYPT4_TRUSTED_PROXY_HOPS=1`. No D1 path (decision 2026-12-07 — PostgreSQL/Coolify only); migration renumbered 0003 after PR #13 merged. Retention duration, SMTP acknowledgement, backups/restore remain owner decisions or need Coolify access.
 5. Confirm the actual Coolify service, PostgreSQL endpoint, production hostname, TLS, environment variables, and release/rollback plan.
 6. Deploy only after the blockers above are closed; then verify the exact production commit, `/healthz`, `/readyz`, real TAKATAK sign-in, tenant isolation, and permitted workflows. Keep public intake off until separately approved.
-7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md`. CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4's bilingual security transparency center was merged in PR #11 as `9d77be0` after CI run `47666796653` passed.
+7. Competitor analysis: see `docs/COMPETITOR-CRYPTCOM.md` and `docs/COMPETITOR-THREEMA-WORK.md` (direct team-messenger competitor, added 2026-12-09). CryptCom publicly markets encrypted messaging, media, vault, calls, translation, partner support and QR activation; its security claims are not independently validated. CRYPT4's bilingual security transparency center was merged in PR #11 as `9d77be0` after CI run `47666796653` passed.
 8. Public MIMT `/securise/` and `/en/secure/` pages were checked live on 2026-12-06 and still describe CRYPT4 as an invite-only pilot with features in development. Do not remove those disclosures until the production stack and customer workflows are actually live; page ownership is in a separate MIMT site repository/pipeline.
 
 ## Audit trail
+
+- 2026-12-09 09:15 — Taktak: live re-check. PR #10 merged 2026-12-06, PR #12 merged 2026-12-07 (both by `takatakca`); main `8a9f34f`, CI `48145429534` green; PR #15 open/clean/green (not merged, awaiting Matt); no open issues. `mimt.ca/securise/` and `/en/secure/` 200, still invite-only pilot. Added `docs/COMPETITOR-THREEMA-WORK.md` and `docs/notes/2026-12-09-etat-blocages-concurrent.md` (precise decisions/access needed from Matt). SMTP unavailable in session (no credentials, `smtp.gmail.com` ENOTFOUND) — completion email not sent and not sent by any other channel. No deployment, external message or purchase. Drive mirror: `NOTE-CRYPT4-2026-12-09b-etat-blocages-concurrent.md`.
 
 - 2026-12-07 (suite 7) — Taktak: post-merge verification pass on main (b8a95193, PR #13 + #12 both merged). Found and fixed a merge-induced gap: PR #12's migration 0003 added table `intake_attempts`, but `/readyz` still only covered the 0002 tables, so a green `/readyz` no longer proved the full schema. Extended the `/readyz` CROSS JOIN to include `intake_attempts` (now five tables: workspace_sessions, intake, contact_requests, privacy_requests, intake_attempts) and generalized `test/readyz.test.js` to assert 503 when any migrated table is missing. Updated DEPLOY-MIGRATIONS (green /readyz now proves 0002 AND 0003). Verified on main: migrations 0000–0003 consistent across both dialects, Resend absent, MongoDB rejected (PostgreSQL-only guard test), FR/EN/ES + Loi 25 + signup popup + operator console all present. New branch `feature/readyz-0003-verif`. Local non-jose tests green; CI authoritative. No deployment performed; discount value, SMTP prod config remain Matt's.
 
