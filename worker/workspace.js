@@ -3,11 +3,14 @@ import { configFor, finishLogin, getSession, logout, startLogin, sessionSummary,
 const css = `
 :root{color-scheme:dark;font:16px/1.6 system-ui;background:#06111f;color:#eaf4ff}
 body{max-width:68rem;margin:0 auto;padding:1.5rem}a{color:#a3d7ff}header{display:flex;gap:1rem;justify-content:space-between;align-items:center;border-bottom:1px solid #304b63;padding-bottom:1rem}
-h1,h2{line-height:1.2}section{margin:2rem 0}ul{padding-left:1.25rem}.table{overflow:auto}
+h1,h2,h3{line-height:1.2}input,select{font:inherit;padding:.35rem;border-radius:.4rem;border:1px solid #304b63;background:#0b1c32;color:#eaf4ff;max-width:100%}section{margin:2rem 0}ul{padding-left:1.25rem}.table{overflow:auto}
 table{width:100%;border-collapse:collapse;min-width:38rem}th,td{text-align:left;border-bottom:1px solid #304b63;padding:.65rem;vertical-align:top}
 button{background:#8dccff;color:#0b1c32;border:0;border-radius:.5rem;padding:.45rem .8rem;font:inherit;font-weight:650;cursor:pointer}
 :focus-visible{outline:3px solid #92d1ff;outline-offset:4px}a,td{overflow-wrap:anywhere}
 `;
+// Organization self-service administration (org_admin): see worker/org-admin.js.
+import { adminPanels, adminWords, handleAdmin, renderAdmin, renderJoin } from "./org-admin.js";
+
 const words = {
   fr: {
     sessions: "Connexions à l’espace", active: "Sessions actives", revokeOthers: "Déconnecter les autres sessions", sessionNote: "Cette action conserve votre connexion actuelle. Elle ne déconnecte pas la messagerie Android ni votre compte TAKATAK.", revoked: "Les autres sessions de cet espace ont été déconnectées.", title: "Espace CRYPT4", home: "Accueil CRYPT4", alt: "English", signIn: "Continuer avec TAKATAK",
@@ -90,7 +93,7 @@ async function privacyInbox(env, user) {
   return result.results;
 }
 
-function render(locale, config, data, submitted, failed, sessions, revoked, contactReqs, privacyReqs) {
+function render(locale, config, data, submitted, failed, sessions, revoked, contactReqs, privacyReqs, extra = {}) {
   const c = words[locale];
   const paths = localLinks(locale);
   const title = escape(c.title);
@@ -103,6 +106,9 @@ function render(locale, config, data, submitted, failed, sessions, revoked, cont
     const items = data.memberships.map((org) => `<li>${escape(org.name)} · ${escape(c[org.role])}</li>`).join("");
     access = `<section><h2>${c.organizations}</h2>${items ? "<ul>" + items + "</ul>" : "<p>" + c.empty + "</p>"}</section>`;
   }
+  if (extra.notice) access = `<p role="status">${escape(extra.notice)}</p>` + access;
+  access += extra.join ?? "";
+  access += extra.admin ?? "";
   if (sessions) access += `<section><h2>${c.sessions}</h2><p>${c.active}: ${sessions.active}</p><p>${c.sessionNote}</p>${revoked ? `<p role="status">${c.revoked}</p>` : ""}<form method="post" action="/v1/session/revoke-others?lang=${locale}"><button>${c.revokeOthers}</button></form></section>`;
   const rows = submitted?.map((item) => {
     const next = { received: "in_review", in_review: "closed" }[item.status];
@@ -152,7 +158,15 @@ export async function workspaceRoute(request, env, json, headers) {
     const contactReqs = data?.operator ? await contactInbox(env, user) : null;
     const privacyReqs = data?.operator ? await privacyInbox(env, user) : null;
     const failed = url.searchParams.has(english ? "signin" : "connexion");
-    return new Response(render(locale, config, data, submitted, failed, user ? await sessionSummary(env, user) : null, url.searchParams.get("sessions") === "revoked", contactReqs, privacyReqs), {
+    const statusCode = url.searchParams.get("admin");
+    const notice = url.searchParams.get("joined") === "1" ? adminWords[locale].joined
+      : Object.hasOwn(adminWords[locale].status, statusCode ?? "") ? adminWords[locale].status[statusCode] : null;
+    const extra = {
+      notice,
+      join: renderJoin(locale, Boolean(user), url.searchParams.get("invitation")),
+      admin: user ? renderAdmin(locale, await adminPanels(env, user), user, words[locale]) : "",
+    };
+    return new Response(render(locale, config, data, submitted, failed, user ? await sessionSummary(env, user) : null, url.searchParams.get("sessions") === "revoked", contactReqs, privacyReqs, extra), {
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
     });
   }
@@ -164,7 +178,8 @@ export async function workspaceRoute(request, env, json, headers) {
     return json(200, path === "/v1/session/summary" ? await sessionSummary(env, user) : await accountData(env, user));
   }
 
-  if (path !== "/auth/logout" && path !== "/v1/session/revoke-others" && !path.startsWith("/v1/operator/")) return null;
+  const adminPath = path.startsWith("/v1/org/") || path === "/v1/invitations/redeem";
+  if (path !== "/auth/logout" && path !== "/v1/session/revoke-others" && !path.startsWith("/v1/operator/") && !adminPath) return null;
   if (request.method !== "POST") return json(405, { error: "method" }, { Allow: "POST" });
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
@@ -176,6 +191,15 @@ export async function workspaceRoute(request, env, json, headers) {
 
   const user = await getSession(request, env, config);
   if (!user) return json(401, { error: "sign_in_required" });
+  if (adminPath) {
+    const result = await handleAdmin(request, env, user, path, config.origin, localLinks(locale).self, locale);
+    if (result.location) return new Response(null, { status: 303, headers: { ...headers, Location: result.location } });
+    if (result.html) {
+      const page = render(locale, config, await accountData(env, user), null, false, null, false, null, null, { admin: result.html });
+      return new Response(page, { headers: { ...headers, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+    }
+    return json(result.status, { error: result.status === 400 ? "invalid" : "not_found" });
+  }
   if (path === "/v1/session/revoke-others") {
     await revokeOtherSessions(env, user);
     return new Response(null, { status: 303, headers: { ...headers, Location: localLinks(locale).self + "?sessions=revoked" } });

@@ -181,3 +181,6 @@ export async function revokeOtherSessions(env, user) {
     "DELETE FROM workspace_sessions WHERE issuer = ? AND subject = ? AND token_hash <> ?"
   ).bind(user.issuer, user.subject, user.token_hash).run();
 }
+
+// Shared with worker/org-admin.js (invitation tokens are stored hashed like sessions).
+export { randomSecret, hash as sha256Hex };

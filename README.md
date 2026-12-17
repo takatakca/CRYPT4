@@ -43,6 +43,17 @@ L’identité reconnue par TAKATAK ne suffit pas pour accéder aux organisations
 
 L’administration des accès est disponible depuis le conteneur avec `node scripts/access.mjs`, et `DATABASE_URL` (PostgreSQL, production) ou `CRYPT4_DATABASE` (SQLite, développement). Les commandes `organization`, `member`, `operator`, `revoke-member` et `revoke-operator` opèrent sur les autorisations CRYPT4. Appliquer les attributions par l’accès administrateur à la base (PostgreSQL), hors de l’API publique. Éviter toute attribution par courriel ou par nom affiché. Les tests OIDC utilisent un émetteur de test et ne remplacent pas une connexion réelle à TAKATAK.
 
+## Administration d’organisation (org_admin)
+
+Un administrateur d’organisation actif (rôle `org_admin`, organisation `active`) gère son organisation depuis `/espace/` ou `/en/workspace/`, sans passer par l’opérateur :
+
+- **Membres :** liste des accès actifs et retrait d’accès (`POST /v1/org/:id/members/revoke`). On ne peut pas retirer son propre accès, et l’organisation garde toujours au moins un administrateur, y compris en cas de retraits simultanés (garde dans la requête, puis vérification après coup).
+- **Invitations :** création d’un lien à usage unique pour un membre ou un administrateur (`POST /v1/org/:id/invitations`). Le lien n’est affiché qu’une fois, expire au bout de 7 jours et n’est stocké que sous forme d’empreinte SHA-256. Au plus 50 invitations en attente par organisation, et chaque invitation peut être annulée.
+- **Acceptation :** la personne invitée se connecte avec TAKATAK, ouvre le lien, puis confirme (`POST /v1/invitations/redeem`). Accepter une invitation ne rétrograde jamais un administrateur existant, et elle ne fonctionne pas si l’organisation est suspendue.
+- **Journal d’activité** par organisation (table `org_audit`) : création, annulation et acceptation d’invitation, retrait d’accès.
+
+Tous ces appels exigent une session valide et une requête de même origine. Un non-administrateur ou une autre organisation reçoit `404`. La migration `0004_org_admin` (SQLite et PostgreSQL) ajoute les tables `invitations` et `org_audit`, couvertes par `/readyz`. L’opérateur et `scripts/access.mjs` restent la voie de création des organisations et du premier administrateur.
+
 ## Connexions à l’espace
 
 L’espace FR/EN affiche le nombre de sessions actives du compte et permet de
