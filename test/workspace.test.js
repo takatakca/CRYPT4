@@ -28,14 +28,22 @@ test("TAKATAK OIDC flow consumes state, checks nonce, and authorizes only curren
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const endpoint = String(url);
     if (endpoint === issuer + "/.well-known/openid-configuration") {
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.redirect, "error");
       return Response.json({
         issuer, authorization_endpoint: issuer + "/authorize",
         token_endpoint: issuer + "/token", jwks_uri: issuer + "/jwks",
         code_challenge_methods_supported: ["S256"],
       });
     }
-    if (endpoint === issuer + "/jwks") return Response.json({ keys: [jwk] });
+    if (endpoint === issuer + "/jwks") {
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.redirect, "manual");
+      return Response.json({ keys: [jwk] });
+    }
     if (endpoint === issuer + "/token") {
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.redirect, "error");
       assert.equal(options.body.get("redirect_uri"), origin + "/auth/callback");
       assert.equal(options.body.get("client_id"), clientId);
       const verifier = options.body.get("code_verifier");
@@ -110,4 +118,76 @@ test("workspace is accessible as a setup screen while the issuer is unconfigured
   assert.match(await (await app.fetch(new Request(origin + "/en/workspace/"), {})).text(), /awaiting CRYPT4 client registration/);
   assert.equal((await app.fetch(new Request(origin + "/auth/start"), {})).status, 503);
   assert.equal((await app.fetch(new Request(origin + "/v1/session/context"), {})).status, 401);
+});
+
+
+for (const [field, path] of Object.entries({
+  authorization_endpoint: "/authorize",
+  token_endpoint: "/token",
+  jwks_uri: "/jwks",
+})) {
+  test(`TAKATAK OIDC discovery rejects an unapproved cross-origin ${field}`, async (t) => {
+    const db = openDatabase(":memory:");
+    t.after(() => db.close());
+    const env = { DB: db, CRYPT4_AUTH_ORIGIN: origin, TAKATAK_ISSUER: issuer, TAKATAK_CLIENT_ID: clientId };
+    const attackerOrigin = "https://unapproved-identity.example.test";
+    const metadata = {
+      issuer,
+      authorization_endpoint: issuer + "/authorize",
+      token_endpoint: issuer + "/token",
+      jwks_uri: issuer + "/jwks",
+      code_challenge_methods_supported: ["S256"],
+    };
+    metadata[field] = attackerOrigin + path;
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (url) => {
+      calls.push(String(url));
+      return Response.json(metadata);
+    });
+    const response = await app.fetch(new Request(origin + "/auth/start"), env);
+    assert.equal(response.status, 503);
+    assert.deepEqual(calls, [issuer + "/.well-known/openid-configuration"]);
+  });
+}
+
+test("TAKATAK OIDC permits only explicitly allowlisted additional HTTPS endpoint origins", async (t) => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const endpointOrigin = "https://identity-edge.example.test";
+  const env = {
+    DB: db, CRYPT4_AUTH_ORIGIN: origin, TAKATAK_ISSUER: issuer, TAKATAK_CLIENT_ID: clientId,
+    TAKATAK_ALLOWED_ENDPOINT_ORIGINS: endpointOrigin,
+  };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calls.push(String(url));
+    return Response.json({
+      issuer,
+      authorization_endpoint: endpointOrigin + "/authorize",
+      token_endpoint: endpointOrigin + "/token",
+      jwks_uri: endpointOrigin + "/jwks",
+      code_challenge_methods_supported: ["S256"],
+    });
+  });
+  const response = await app.fetch(new Request(origin + "/auth/start"), env);
+  assert.equal(response.status, 303);
+  assert.equal(new URL(response.headers.get("location")).origin, endpointOrigin);
+  assert.deepEqual(calls, [issuer + "/.well-known/openid-configuration"]);
+});
+
+test("TAKATAK OIDC fails closed on a malformed endpoint-origin allowlist", async (t) => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const env = {
+    DB: db, CRYPT4_AUTH_ORIGIN: origin, TAKATAK_ISSUER: issuer, TAKATAK_CLIENT_ID: clientId,
+    TAKATAK_ALLOWED_ENDPOINT_ORIGINS: "https://identity-edge.example.test/path",
+  };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (...args) => {
+    calls.push(args);
+    throw new Error("Discovery must not be fetched with an invalid allowlist");
+  });
+  const response = await app.fetch(new Request(origin + "/auth/start"), env);
+  assert.equal(response.status, 503);
+  assert.equal(calls.length, 0);
 });
