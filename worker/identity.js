@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 
 const sessionCookie = "__Host-crypt4_session";
 const stateCookie = "__Host-crypt4_state";
@@ -11,11 +11,14 @@ export function configFor(env) {
   if (!env.CRYPT4_AUTH_ORIGIN || !env.TAKATAK_ISSUER || !env.TAKATAK_CLIENT_ID || !env.DB) return null;
   try {
     const origin = new URL(env.CRYPT4_AUTH_ORIGIN);
-    const issuer = new URL(env.TAKATAK_ISSUER);
-    if (origin.origin !== env.CRYPT4_AUTH_ORIGIN || !safeEndpoint(issuer) ||
+    const issuerValue = env.TAKATAK_ISSUER.replace(/\/$/, "");
+    const issuer = new URL(issuerValue);
+    if (origin.origin !== env.CRYPT4_AUTH_ORIGIN || !safeEndpoint(issuer) || issuer.search ||
+        issuer.href.replace(/\/$/, "") !== issuerValue ||
         (origin.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(origin.hostname))) return null;
     return {
-      origin: origin.origin, issuer: env.TAKATAK_ISSUER.replace(/\/$/, ""),
+      origin: origin.origin, issuer: issuerValue,
+      allowedEndpointOrigins: endpointOriginsFor(issuer, env.TAKATAK_ALLOWED_ENDPOINT_ORIGINS),
       clientId: env.TAKATAK_CLIENT_ID, secret: env.TAKATAK_CLIENT_SECRET,
       redirect: origin.origin + "/auth/callback",
     };
@@ -26,6 +29,34 @@ export function configFor(env) {
 
 function safeEndpoint(url) {
   return url.protocol === "https:" && !url.username && !url.password && !url.hash;
+}
+
+// OIDC metadata is trusted only when every endpoint shares the issuer origin or
+// an exact HTTPS origin explicitly approved by the operator.
+function endpointOriginsFor(issuer, value) {
+  const origins = new Set([issuer.origin]);
+  if (value === undefined || value === null || value === "") return origins;
+  if (typeof value !== "string") throw new Error("Invalid endpoint origin allowlist");
+  for (const entry of value.split(",")) {
+    const candidate = entry.trim();
+    if (!candidate) throw new Error("Invalid endpoint origin allowlist");
+    const url = new URL(candidate);
+    if (!safeEndpoint(url) || url.origin !== candidate || url.pathname !== "/" || url.search) {
+      throw new Error("Invalid endpoint origin allowlist");
+    }
+    origins.add(url.origin);
+  }
+  return origins;
+}
+
+function trustedEndpoint(value, allowedOrigins) {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return safeEndpoint(url) && allowedOrigins.has(url.origin);
+  } catch {
+    return false;
+  }
 }
 
 function randomSecret() {
@@ -65,7 +96,7 @@ function redirect(url, cookies = []) {
 }
 
 async function fetchJson(uri, options = {}) {
-  const response = await fetch(uri, { ...options, redirect: "error", signal: AbortSignal.timeout(6500) });
+  const response = await fetch(uri, { ...options, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6500) });
   if (!response.ok || !response.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     throw new Error("Identity provider response");
   }
@@ -78,7 +109,7 @@ async function discovery(config) {
     throw new Error("Issuer or PKCE mismatch");
   }
   for (const key of ["authorization_endpoint", "token_endpoint", "jwks_uri"]) {
-    if (typeof data[key] !== "string" || !safeEndpoint(new URL(data[key]))) throw new Error("Invalid endpoint");
+    if (!trustedEndpoint(data[key], config.allowedEndpointOrigins)) throw new Error("Invalid endpoint");
   }
   return data;
 }
@@ -134,7 +165,10 @@ export async function finishLogin(request, env, config) {
     if (typeof tokens.id_token !== "string" || tokens.id_token.length > 16384) return fallback(attempt.locale);
     let resolver = jwks.get(metadata.jwks_uri);
     if (!resolver) {
-      resolver = createRemoteJWKSet(new URL(metadata.jwks_uri), { timeoutDuration: 6000 });
+      resolver = createRemoteJWKSet(new URL(metadata.jwks_uri), {
+        timeoutDuration: 6000,
+        [customFetch]: (url, options) => fetch(url, { ...options, cache: "no-store", redirect: "manual" }),
+      });
       jwks.set(metadata.jwks_uri, resolver);
     }
     const { payload } = await jwtVerify(tokens.id_token, resolver, {
