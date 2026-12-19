@@ -41,7 +41,7 @@ test("migrations apply once under concurrent start and refuse a newer schema", {
   assert.deepEqual(results, [
     { version: 1, name: "0000_intake.sql" }, { version: 2, name: "0001_workspace.sql" },
     { version: 3, name: "0002_commerce.sql" }, { version: 4, name: "0003_intake_rate_limit.sql" },
-    { version: 5, name: "0004_org_admin.sql" },
+    { version: 5, name: "0004_org_admin.sql" }, { version: 6, name: "0005_org_alerts.sql" },
   ]);
   const column = await db.prepare(
     "SELECT data_type FROM information_schema.columns WHERE table_name = 'workspace_sessions' AND column_name = 'expires_at'"
@@ -182,4 +182,37 @@ test("org admin console: single-use invitation and last-admin guard hold under c
   assert.ok(revocations.every((r) => r.status === 303 || r.status === 404));
   const admins = await db.prepare("SELECT COUNT(*) AS n FROM memberships WHERE organization_id = 'acme' AND role = 'org_admin' AND revoked_at IS NULL").first();
   assert.ok(admins.n >= 1, "an organization must keep at least one administrator");
+});
+
+test("organization alerts on PostgreSQL: audit constraint widened, members see, outsiders do not", { skip }, async (t) => {
+  const db = await fresh(t);
+  const env = { DB: db, CRYPT4_AUTH_ORIGIN: origin, TAKATAK_ISSUER: issuer, TAKATAK_CLIENT_ID: "crypt4" };
+  const tokens = {};
+  for (const who of ["boss", "staff", "stranger"]) {
+    tokens[who] = createHash("sha256").update("alert-" + who).digest("hex");
+    await db.prepare("INSERT INTO workspace_sessions VALUES (?, ?, ?, ?)")
+      .bind(createHash("sha256").update(tokens[who]).digest("hex"), issuer, who, Date.now() + 60000).run();
+  }
+  await db.prepare("INSERT INTO organizations (id, name, status) VALUES ('acme', 'Acme', 'active')").run();
+  await db.prepare("INSERT INTO memberships (organization_id, issuer, subject, role) VALUES ('acme', ?, 'boss', 'org_admin')").bind(issuer).run();
+  await db.prepare("INSERT INTO memberships (organization_id, issuer, subject, role) VALUES ('acme', ?, 'staff', 'member')").bind(issuer).run();
+  const call = (who, path, init = {}) => app.fetch(new Request(origin + path, {
+    ...init, headers: { cookie: "__Host-crypt4_session=" + tokens[who], ...init.headers },
+  }), env);
+  const published = await call("boss", "/v1/org/acme/alerts", {
+    method: "POST", headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ severity: "urgent", title: "Panne réseau", body: "Ligne 2\nhors service", hours: "2" }).toString(),
+  });
+  assert.equal(published.headers.get("location"), "/espace/?admin=alert_published");
+  const seen = await (await call("staff", "/v1/session/alerts")).json();
+  assert.equal(seen.alerts.length, 1);
+  assert.equal(seen.alerts[0].severity, "urgent");
+  assert.equal(typeof seen.alerts[0].expires_at, "number");
+  assert.deepEqual((await (await call("stranger", "/v1/session/alerts")).json()).alerts, []);
+  const audit = await db.prepare("SELECT action FROM org_audit WHERE organization_id = 'acme'").all();
+  assert.deepEqual(audit.results.map((r) => r.action), ["alert_published"]);
+  await assert.rejects(
+    db.prepare("INSERT INTO org_audit VALUES ('x', 'acme', 'i', 's', 'not_an_action', 't', 1)").run(),
+    /org_audit_action_check/,
+  );
 });

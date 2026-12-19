@@ -8,12 +8,14 @@
 // - an administrator cannot revoke themselves, and the last active
 //   administrator of an organization cannot be revoked.
 import { randomSecret, sha256Hex } from "./identity.js";
+import { activeAlerts, alertWords, publishAlert, renderAlertAdmin, withdrawAlert } from "./org-alerts.js";
+import { qrSvg } from "./qr.js";
 
 export const INVITATION_DAYS = 7;
 const MAX_PENDING = 50;
 const ROLES = new Set(["member", "org_admin"]);
 
-export const adminWords = {
+const adminWordsBase = {
   fr: {
     admin: "Administration de l’organisation", members: "Membres", subject: "Identifiant TAKATAK", role: "Rôle",
     revoke: "Retirer l’accès", you: "vous", invitations: "Invitations en attente", expires: "Expire le",
@@ -25,6 +27,7 @@ export const adminWords = {
     cancel: "Annuler",
     linkTitle: "Lien d’invitation", linkIntro: "Transmettez ce lien à la personne invitée par un canal de confiance. Il ne sera plus affiché : copiez-le maintenant. Il sert une seule fois et expire le",
     back: "Retour à l’espace",
+    qrLabel: "Code QR de l’invitation", qrCaption: "La personne invitée peut aussi balayer ce code avec son téléphone. Même usage unique, même expiration.",
     join: "Rejoindre une organisation", code: "Code d’invitation", accept: "Accepter l’invitation",
     joinSignIn: "Connectez-vous avec TAKATAK, puis rouvrez votre lien d’invitation.",
     joined: "Invitation acceptée : votre accès à l’organisation est actif.",
@@ -48,6 +51,7 @@ export const adminWords = {
     cancel: "Cancel",
     linkTitle: "Invitation link", linkIntro: "Send this link to the invited person through a trusted channel. It will not be shown again: copy it now. It works once and expires on",
     back: "Back to the workspace",
+    qrLabel: "Invitation QR code", qrCaption: "The invited person can also scan this code with their phone. Same single use, same expiry.",
     join: "Join an organization", code: "Invitation code", accept: "Accept invitation",
     joinSignIn: "Sign in with TAKATAK, then open your invitation link again.",
     joined: "Invitation accepted: your access to the organization is active.",
@@ -61,6 +65,15 @@ export const adminWords = {
     },
   },
 };
+
+// Alert labels and status messages live with the alert module; merged here so
+// the workspace notice and the activity log can render them.
+export const adminWords = Object.fromEntries(Object.entries(adminWordsBase).map(([locale, words]) => [locale, {
+  ...words,
+  alert_published: alertWords[locale].alert_published,
+  alert_withdrawn: alertWords[locale].alert_withdrawn,
+  status: { ...words.status, ...alertWords[locale].status },
+}]));
 
 const adminGuard =
   "EXISTS (SELECT 1 FROM memberships am JOIN organizations ao ON ao.id = am.organization_id " +
@@ -97,7 +110,8 @@ export async function adminPanels(env, user) {
     const events = (await env.DB.prepare(
       "SELECT action, target, created_at FROM org_audit WHERE organization_id = ? ORDER BY created_at DESC LIMIT 20"
     ).bind(org.id).all()).results;
-    panels.push({ ...org, members, invitations, events });
+    const alerts = await activeAlerts(env, org.id);
+    panels.push({ ...org, members, invitations, events, alerts });
   }
   return panels;
 }
@@ -136,6 +150,7 @@ export function renderAdmin(locale, panels, user, base) {
         ? `<div class="table"><table><thead><tr><th>${c.role}</th><th>${c.expires}</th><th>${base.action}</th></tr></thead><tbody>${inviteRows}</tbody></table></div>`
         : `<p>${c.noInvitations}</p>`) +
       `<form method="post" action="${id}/invitations?lang=${locale}"><label>${c.role} <select name="role"><option value="member">${c.inviteMember}</option><option value="org_admin">${c.inviteAdmin}</option></select></label> <button>${c.invite}</button></form>` +
+      renderAlertAdmin(locale, org.alerts ?? [], id, base.action) +
       `<h3>${c.audit}</h3>` + (eventRows
         ? `<div class="table"><table><thead><tr><th>${c.when}</th><th>${c.what}</th><th>${c.target}</th></tr></thead><tbody>${eventRows}</tbody></table></div>`
         : `<p>${c.noAudit}</p>`) +
@@ -182,13 +197,21 @@ export async function handleAdmin(request, env, user, path, origin, selfPath, lo
     return { location: selfPath + "?joined=1" };
   }
 
-  const match = path.match(/^\/v1\/org\/([^/]{1,765})\/(invitations|invitations\/([a-f\d]{64})\/revoke|members\/revoke)$/);
+  const match = path.match(/^\/v1\/org\/([^/]{1,765})\/(invitations|invitations\/([a-f\d]{64})\/revoke|members\/revoke|alerts|alerts\/([a-f\d-]{36})\/withdraw)$/);
   if (!match) return { status: 404 };
   let organizationId;
   try { organizationId = decodeURIComponent(match[1]); } catch { return { status: 404 }; }
   if (!organizationId || organizationId.length > 255) return { status: 404 };
   if (!(await isAdmin(env, user, organizationId))) return { status: 404 };
   const now = Date.now();
+
+  if (match[2] === "alerts" || match[4]) {
+    const outcome = match[4]
+      ? await withdrawAlert(env, organizationId, match[4])
+      : await publishAlert(env, user, organizationId, await form(request));
+    if (outcome.target) await audit(env, organizationId, user, outcome.code, outcome.target);
+    return back(outcome.code);
+  }
 
   if (match[2] === "invitations") {
     const role = (await form(request)).get("role") ?? "member";
@@ -209,6 +232,7 @@ export async function handleAdmin(request, env, user, path, origin, selfPath, lo
       status: 200,
       html: `<section><h2>${c.linkTitle}</h2><p>${c.linkIntro} ${day(expires)}.</p>` +
         `<p><input readonly size="80" value="${escape(link)}" aria-label="${c.linkTitle}"></p>` +
+        `<figure class="qr">${qrSvg(link, { label: c.qrLabel })}<figcaption>${c.qrCaption}</figcaption></figure>` +
         `<p><a href="${selfPath}">${c.back}</a></p></section>`,
     };
   }

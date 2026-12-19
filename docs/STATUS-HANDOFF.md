@@ -115,3 +115,8 @@ Voir docs/notes/2026-12-09-audit-site-public.md pour les preuves et écarts dét
 ## Console d'administration d'organisation — migration 0004, 2026-12-11
 
 PR #17 `feature/org-admin-console` (CI `48890802877` verte, 40/40, non fusionnée) : self-service `org_admin` (membres, retrait, invitations à usage unique, journal), migration `0004_org_admin` (SQLite et PostgreSQL), `/readyz` à 7 tables. Vérifié localement : 39/40 tests (OIDC = `jose` absent, CI) ; combinée à la PR #15 `cb9a361`, 50/51, sans conflit ; 15/15 sur la concurrence PostgreSQL ; mise à niveau v4 → v5 sans perte. Aucune fusion, aucun déploiement, aucun courriel. Détails : `docs/notes/2026-12-11-console-admin-0004.md`. — Taktak
+
+## Alertes d'organisation (0005) et invitation par code QR, 2026-12-11
+
+PR #19 `feature/org-alerts`, empilée sur la PR #17 (CI `48903170179` verte, 50/50, non fusionnée) : diffusion d'alertes `org_admin` vers les membres (espace et `GET /v1/session/alerts`, aucun envoi externe), migration `0005_org_alerts`, code QR sur la page d'invitation (encodeur `worker/qr.js` sans dépendance). Vérifié localement : 49/50 (OIDC = `jose`, CI) ; mises à niveau v5 → v6 sans perte ; QR 181/181 décodés exactement par OpenCV, et de bout en bout sur la vraie page. Détails : `docs/notes/2026-12-11-alertes-qr.md`. — Taktak
+
