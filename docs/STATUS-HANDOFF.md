@@ -118,3 +118,8 @@ PR #18 `feature/android-managed-config` (CI Android lab `48894763376` verte : te
 ## Correction partielle du site MIMT — PR #154, 2026-12-09
 
 À la suite de l'audit, branche `takatakca/mimtcaapp` `fix/crypt4-public-law25-consent-20261209`, PR #154 ouverte : https://github.com/takatakca/mimtcaapp/pull/154. Modifications ciblées : scripts Google différés jusqu'au consentement explicite positif; refus ne charge pas les scripts; Pierre Lévesque nommé; contact confidentiel@ -> confidentialite@mimt.ca; promotion générique MIMT exclue de la page CRYPT4 (rabais = aucun); tests dédiés ajoutés. Dernier SHA branche 1f15aace; CI run 48342940732 encore IN_PROGRESS au moment de la note. PR non fusionnée, aucun déploiement. Limites expressément restantes : sélecteur FR/EN/ES, détection navigateur, mémorisation du choix, QA appareil mobile; libellé pilote reste exact. Ne pas annoncer conformité complète ni LIVE CRYPT4. PR #15 CRYPT4 retention toujours ouverte, CI run 48252254240 SUCCESS; durée CRYPT4_RETENTION_DAYS toujours décision Matt.
+
+## Conception des alertes Android et compatibilité des PR #15 à #20, 2026-12-16
+
+Revérifié en lecture seule : `main` `b1f34a7`, PR #15 à #20 ouvertes et non fusionnées (#20 en brouillon), aucune issue. Les six PR combinées dans une branche locale jetable passent 65/66 tests (OIDC = `jose`, vert en CI), sans aucun conflit. Ajout de `docs/ANDROID-ALERTS-DESIGN.md` (conception seulement, rien d'activé). Blocages précis et ordre de fusion conseillé : `docs/notes/2026-12-16-conception-alertes-android.md`. — Taktak
+
